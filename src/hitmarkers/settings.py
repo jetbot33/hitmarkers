@@ -45,7 +45,7 @@ from aqt.qt import (
 from .achievements import AchievementEffect, DURATIONS
 from .effects import (
     ReviewEffect, _COLOR_KEYS, _COLOR_PRESETS, _hex_color, easy_palette,
-    hitmarker_color, hitmarker_scale, hitmarker_size,
+    hitmarker_color, hitmarker_size,
 )
 from .reviewer import _DEFAULT_DURATION, _RATING_IMAGES, _find_media
 
@@ -72,7 +72,6 @@ def normalized_settings(config):
     for key in ("animated_hitmarkers", "play_hitmarker_sounds",
                 "show_promoted", "show_prestige"):
         settings[key] = bool(config.get(key, DEFAULTS[key]))
-    settings["size_percent"] = hitmarker_scale(config) * 100
     # Preserve valid fractional scales until the user moves the integer slider.
     raw_scale = config.get("size_percent", DEFAULTS["size_percent"])
     settings["size_percent"] = (raw_scale if type(raw_scale) in (int, float)
@@ -287,7 +286,9 @@ class SettingsDialog(QDialog):
         self.setWindowTitle("Hitmarkers Settings")
         self.setMinimumSize(840, 540)
         self.resize(960, 620)
-        self.initial = normalized_settings(parent.addonManager.getConfig(__name__) or {})
+        self.original_config = dict(parent.addonManager.getConfig(__name__) or {})
+        self.initial = normalized_settings(self.original_config)
+        self.restored_defaults = False
         self.values = dict(self.initial)
         self.checks = {}
         self.sizes = {}
@@ -328,6 +329,8 @@ class SettingsDialog(QDialog):
         right.addLayout(preview_header)
         self.stage = PreviewStage(lambda: self.values)
         right.addWidget(self.stage, 1)
+        for button in self.stage.buttons.values():
+            button.clicked.connect(lambda _checked=False: self.replay.stop())
         right.addWidget(QLabel("Preview achievements"))
         awards = QHBoxLayout()
         for kind, text in (("promoted", "Promoted"), ("prestige", "Prestige")):
@@ -476,6 +479,7 @@ class SettingsDialog(QDialog):
 
     def _restore_defaults(self):
         self.values = dict(DEFAULTS)
+        self.restored_defaults = True
         self._sync()
         self.replay_ease = 3
         self.replay.start()
@@ -484,7 +488,7 @@ class SettingsDialog(QDialog):
         # Preserve unknown keys and any untouched settings. No writes on cancel.
         config = dict(self.parent().addonManager.getConfig(__name__) or {})
         for key, value in self.values.items():
-            if value != self.initial[key]:
+            if self.restored_defaults or value != self.initial[key]:
                 config[key] = value
         self.parent().addonManager.writeConfig(__name__, config)
         self.accept()
