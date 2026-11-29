@@ -1,4 +1,7 @@
 {
     "play_hitmarker_sounds": false,
-    "animated_hitmarkers": true
+    "animated_hitmarkers": true,
+    "hard_size": 60,
+    "good_size": 80,
+    "easy_size": 104
 }

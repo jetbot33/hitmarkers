@@ -12,6 +12,8 @@ If you enjoy Hitmarkers, please consider supporting my work on Patreon:
 
 ## [Unreleased]
 
+- Increased animated Hard/Good/Easy sizes to 60/80/104 logical pixels and made each independently configurable. Preserved center placement, timing, colors and damage vignette.
+
 ### Unofficial fork changes (2026-11-28)
 
 - Fixed the obsolete mandatory PNG/WAV check: built-in animations work without any media files; missing optional assets no longer interrupt reviews.

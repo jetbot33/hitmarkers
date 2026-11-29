@@ -9,9 +9,9 @@ This is an unofficial modification of [Glutanimate's original Hitmarkers](https:
 | Rating | Effect | Duration | Nominal size |
 | --- | --- | --- | --- |
 | Again | Single crimson damage vignette around the Anki window | 240 ms | Window perimeter |
-| Hard | Small muted amber hitmarker | 140 ms | 48 px |
-| Good | Classic white hitmarker, instant impact pulse | 180 ms | 64 px |
-| Easy | Provisional cyan expanded reticle, stronger pulse | 220 ms | 80 px |
+| Hard | Small muted amber hitmarker | 140 ms | 60 px |
+| Good | Classic white hitmarker, instant impact pulse | 180 ms | 80 px |
+| Easy | Provisional cyan expanded reticle, stronger pulse | 220 ms | 104 px |
 
 Effects use a transparent, mouse-pass-through Qt child widget and a short-lived timer. They do not intentionally delay card advancement. Easy is a provisional design. The new renderer is enabled by default; set `animated_hitmarkers` to `false` in Config to revert to the original static PNG behavior. Custom PNGs take precedence. Runtime testing on macOS and other desktop platforms is still required.
 
@@ -27,11 +27,14 @@ In Anki, go to **Tools → Add-ons → Hitmarkers → Config**:
 ```json
 {
     "play_hitmarker_sounds": false,
-    "animated_hitmarkers": true
+    "animated_hitmarkers": true,
+    "hard_size": 60,
+    "good_size": 80,
+    "easy_size": 104
 }
 ```
 
-Set the value to `true` to restore the original hitmarker audio. With audio enabled, the original shared Anki audio queue behavior is unchanged and may interrupt other sounds.
+Set `play_hitmarker_sounds` to `true` to restore the original hitmarker audio. Adjust the three size settings (whole numbers from 16 to 256 logical pixels) to tune animated hitmarkers independently. The original static renderer retains its 64 px size. With audio enabled, the original shared Anki audio queue behavior is unchanged and may interrupt other sounds.
 
 ### Custom rating images
 

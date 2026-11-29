@@ -39,10 +39,25 @@ from aqt.qt import (
 # duration (ms), nominal size (Qt logical px), color, line thickness, impact scale
 STYLES = {
     1: (240, 64, "#EF3542", 4.0, 1.0),
-    2: (140, 48, "#D6A14B", 3.0, 1.05),
-    3: (180, 64, "#FFFFFF", 4.0, 1.13),
-    4: (220, 80, "#6AEBFA", 4.5, 1.20),
+    2: (140, 60, "#D6A14B", 3.0, 1.05),
+    3: (180, 80, "#FFFFFF", 4.0, 1.13),
+    4: (220, 104, "#6AEBFA", 4.5, 1.20),
 }
+
+_SIZE_KEYS = {2: "hard_size", 3: "good_size", 4: "easy_size"}
+
+
+def hitmarker_size(ease, settings=None):
+    default = STYLES[ease][1]
+    key = _SIZE_KEYS.get(ease)
+    if key is None:
+        return default
+    value = (settings or {}).get(key, default)
+    # Reject invalid values instead of breaking reviews.
+    if type(value) is not int or not 16 <= value <= 256:
+        return default
+    return value
+
 
 _overlay = None
 
@@ -57,10 +72,11 @@ def close_effect():
 
 
 class ReviewEffect(QWidget):
-    def __init__(self, parent, ease, custom_image=None):
+    def __init__(self, parent, ease, custom_image=None, settings=None):
         super().__init__(parent)
         self.ease = ease
         self.duration, self.size, self.color, self.thickness, self.peak = STYLES[ease]
+        self.size = hitmarker_size(ease, settings)
         self.pixmap = QPixmap(custom_image) if custom_image else QPixmap()
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -163,10 +179,10 @@ class ReviewEffect(QWidget):
                 painter.drawLine(QPointF(x1, y1), QPointF(x2, y2))
 
 
-def show_effect(parent, ease, custom_image=None):
+def show_effect(parent, ease, custom_image=None, settings=None):
     global _overlay
     close_effect()
     if ease not in STYLES:
         return
-    _overlay = ReviewEffect(parent, ease, custom_image)
+    _overlay = ReviewEffect(parent, ease, custom_image, settings)
     _overlay.start()

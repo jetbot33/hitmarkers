@@ -74,7 +74,7 @@ def confirm(image_path: str, audio_path: str, period: int, ease=None, custom_ima
 
     settings = mw.addonManager.getConfig(__name__) or {}
     if settings.get("animated_hitmarkers", True) and ease in (1, 2, 3, 4):
-        show_effect(parent, ease, custom_image)
+        show_effect(parent, ease, custom_image, settings)
     elif Path(image_path).is_file():
         lab = QLabel(parent=parent)
         img = QPixmap(image_path).scaledToWidth(
