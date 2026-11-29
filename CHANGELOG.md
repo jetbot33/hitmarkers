@@ -14,6 +14,10 @@ If you enjoy Hitmarkers, please consider supporting my work on Patreon:
 
 ### Unofficial fork changes (2026-11-28)
 
+- Added an animated damage vignette and three differentiated hitmarkers, with Easy provisional.
+- Added a configuration toggle to restore the static renderer.
+- Preserved custom rating images and the audio toggle.
+
 - Added a persistent sound on/off configuration, disabled by default.
 - Added optional per-rating PNG images with original image fallbacks and user_files precedence.
 - Documented configuration, custom images, and installation of the unofficial fork.

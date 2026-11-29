@@ -68,7 +68,7 @@ def _get_media_paths(set_name: str, media_type: str) -> Optional[MediaPaths]:
     return None
 
 
-def _get_rating_image(set_name: str, ease: int, fallback: str) -> str:
+def _get_rating_image(set_name: str, ease: int) -> Optional[str]:
     filename = _RATING_IMAGES.get(ease)
     if filename:
         # Prefer user_files so custom images can survive add-on updates.
@@ -76,7 +76,7 @@ def _get_rating_image(set_name: str, ease: int, fallback: str) -> str:
             candidate = root / "images" / set_name / filename
             if candidate.is_file():
                 return str(candidate)
-    return fallback
+    return None
 
 
 def on_answer_card(reviewer: Reviewer, card: Card, ease: int):
@@ -97,11 +97,11 @@ def on_answer_card(reviewer: Reviewer, card: Card, ease: int):
         return
 
     if ease == 1:
-        image = _get_rating_image(image_set, ease, image_paths.lapsed)
-        confirm(image, sound_paths.lapsed, duration)
+        custom = _get_rating_image(image_set, ease)
+        confirm(custom or image_paths.lapsed, sound_paths.lapsed, duration, ease, custom)
     elif ease in (2, 3, 4):
-        image = _get_rating_image(image_set, ease, image_paths.passed)
-        confirm(image, sound_paths.passed, duration)
+        custom = _get_rating_image(image_set, ease)
+        confirm(custom or image_paths.passed, sound_paths.passed, duration, ease, custom)
 
 
 def hook_into_reviewer():

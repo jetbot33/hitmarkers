@@ -44,12 +44,15 @@ from aqt import mw
 from aqt.qt import QLabel, QPixmap, QPoint, Qt, QTimer
 from aqt.sound import av_player
 
+from .effects import close_effect, show_effect
+
 _lab: Optional[QLabel] = None
 _timer: Optional[QTimer] = None
 
 
 def close_confirm():
     global _lab, _timer  # noqa: PLW0603
+    close_effect()
     if _lab:
         try:
             _lab.deleteLater()
@@ -58,17 +61,21 @@ def close_confirm():
         _lab = None
     if _timer:
         _timer.stop()
+        _timer.deleteLater()
         _timer = None
 
 
-def confirm(image_path: str, audio_path: str, period: int):
+def confirm(image_path: str, audio_path: str, period: int, ease=None, custom_image=None):
     global _timer, _lab  # noqa: PLW0603
     if mw is None:
         return
     parent = mw
     close_confirm()
 
-    if Path(image_path).is_file():
+    settings = mw.addonManager.getConfig(__name__) or {}
+    if settings.get("animated_hitmarkers", True) and ease in (1, 2, 3, 4):
+        show_effect(parent, ease, custom_image)
+    elif Path(image_path).is_file():
         lab = QLabel(parent=parent)
         img = QPixmap(image_path).scaledToWidth(
             64, mode=Qt.TransformationMode.SmoothTransformation
@@ -89,8 +96,7 @@ def confirm(image_path: str, audio_path: str, period: int):
         _timer = mw.progress.timer(period, close_confirm, False, parent=parent)
         _lab = lab
 
-    # Read saved config for each answer; visuals are unaffected.
-    settings = mw.addonManager.getConfig(__name__) or {}
+    # Read saved config for each answer; audio is independent of visual settings.
     if settings.get("play_hitmarker_sounds", False) and Path(audio_path).is_file():
         mw.progress.single_shot(
             1, lambda: av_player.play_file(filename=audio_path), False

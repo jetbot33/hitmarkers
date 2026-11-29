@@ -1,0 +1,172 @@
+# -*- coding: utf-8 -*-
+
+# Hitmarkers Add-on for Anki
+#
+# Copyright (C) 2017-2024  Aristotelis P. <https://glutanimate.com/>
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version, with the additions
+# listed at the end of the license file that accompanied this program.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# NOTE: This program is subject to certain additional terms pursuant to
+# Section 7 of the GNU Affero General Public License.  You should have
+# received a copy of these additional terms immediately following the
+# terms and conditions of the GNU Affero General Public License that
+# accompanied this program.
+#
+# If not, please request a copy through one of the means of contact
+# listed here: <https://glutanimate.com/contact/>.
+#
+# Any modifications to this file must keep this entire header intact.
+
+"""Animated FPS-inspired review effects, added in the unofficial fork (2026-11-28)."""
+
+from aqt.qt import (
+    QColor, QElapsedTimer, QLinearGradient, QPainter, QPen, QPixmap,
+    QPointF, QRectF, Qt, QTimer, QWidget,
+)
+
+# duration (ms), nominal size (Qt logical px), color, line thickness, impact scale
+STYLES = {
+    1: (240, 64, "#EF3542", 4.0, 1.0),
+    2: (140, 48, "#D6A14B", 3.0, 1.05),
+    3: (180, 64, "#FFFFFF", 4.0, 1.13),
+    4: (220, 80, "#6AEBFA", 4.5, 1.20),
+}
+
+_overlay = None
+
+
+def close_effect():
+    global _overlay
+    if _overlay is not None:
+        overlay, _overlay = _overlay, None
+        overlay.timer.stop()
+        overlay.hide()
+        overlay.deleteLater()
+
+
+class ReviewEffect(QWidget):
+    def __init__(self, parent, ease, custom_image=None):
+        super().__init__(parent)
+        self.ease = ease
+        self.duration, self.size, self.color, self.thickness, self.peak = STYLES[ease]
+        self.pixmap = QPixmap(custom_image) if custom_image else QPixmap()
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setAutoFillBackground(False)
+        self.setGeometry(parent.rect())
+        self.clock = QElapsedTimer()
+        self.timer = QTimer(self)
+        self.timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self.timer.setInterval(16)
+        self.timer.timeout.connect(self.tick)
+
+    def start(self):
+        self.clock.start()
+        self.show()
+        self.raise_()
+        self.update()
+        self.timer.start()
+
+    def tick(self):
+        parent = self.parentWidget()
+        if parent is None or self.clock.elapsed() >= self.duration:
+            close_effect()
+            return
+        if self.geometry() != parent.rect():
+            self.setGeometry(parent.rect())
+        self.raise_()
+        self.update()
+
+    def paintEvent(self, event):
+        if not self.clock.isValid():
+            return
+        t = min(1.0, self.clock.elapsed() / self.duration)
+        painter = QPainter(self)
+        try:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            if self.ease == 1 and self.pixmap.isNull():
+                self.paint_damage(painter, t)
+            else:
+                self.paint_hit(painter, t)
+        finally:
+            painter.end()
+
+    def paint_damage(self, painter, t):
+        # A single peripheral flash, with transparent center and no screen shake.
+        w, h = self.width(), self.height()
+        depth = min(72.0, min(w, h) * 0.14)
+        if depth <= 0:
+            return
+        painter.setOpacity(0.82 * (1.0 - t) ** 1.25)
+        edges = (
+            (QRectF(0, 0, w, depth), (0, 0, 0, depth)),
+            (QRectF(0, h - depth, w, depth), (0, h, 0, h - depth)),
+            (QRectF(0, 0, depth, h), (0, 0, depth, 0)),
+            (QRectF(w - depth, 0, depth, h), (w, 0, w - depth, 0)),
+        )
+        for rect, coords in edges:
+            gradient = QLinearGradient(*coords)
+            gradient.setColorAt(0.0, QColor(239, 53, 66, 205))
+            gradient.setColorAt(0.35, QColor(193, 25, 40, 100))
+            gradient.setColorAt(1.0, QColor(193, 25, 40, 0))
+            painter.fillRect(rect, gradient)
+
+    def paint_hit(self, painter, t):
+        # Instant impact, short settle, then fade. No delay to the reviewer.
+        pulse = 1.0 + (self.peak - 1.0) * max(0.0, 1.0 - t / 0.23)
+        fade = 1.0 if t <= 0.38 else max(0.0, (1.0 - t) / 0.62)
+        painter.setOpacity(fade)
+        painter.translate(self.width() / 2.0, self.height() / 2.0)
+        painter.scale(pulse, pulse)
+
+        if not self.pixmap.isNull():
+            w = float(self.size)
+            h = w * self.pixmap.height() / self.pixmap.width()
+            painter.drawPixmap(QRectF(-w / 2, -h / 2, w, h),
+                               self.pixmap, QRectF(self.pixmap.rect()))
+            return
+
+        # Four crisp diagonal arms. Easy adds an outer cardinal reticle.
+        r = self.size * (0.30 if self.ease == 4 else 0.43)
+        inner = r * 0.31
+        lines = [
+            (-r, -r, -inner, -inner), (r, -r, inner, -inner),
+            (-r, r, -inner, inner), (r, r, inner, inner),
+        ]
+        if self.ease == 4:
+            outer = self.size * 0.46
+            near = self.size * 0.33
+            lines.extend([(0, -outer, 0, -near), (0, outer, 0, near),
+                          (-outer, 0, -near, 0), (outer, 0, near, 0)])
+        # Subtle dark outline keeps white visible on light-mode cards.
+        for i, (x1, y1, x2, y2) in enumerate(lines):
+            width = self.thickness if i < 4 else 2.5
+            for color, line_width in ((QColor(18, 20, 24, 190), width + 1.5),
+                                      (QColor(self.color), width)):
+                pen = QPen(color)
+                pen.setWidthF(line_width)
+                pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+                painter.setPen(pen)
+                painter.drawLine(QPointF(x1, y1), QPointF(x2, y2))
+
+
+def show_effect(parent, ease, custom_image=None):
+    global _overlay
+    close_effect()
+    if ease not in STYLES:
+        return
+    _overlay = ReviewEffect(parent, ease, custom_image)
+    _overlay.start()

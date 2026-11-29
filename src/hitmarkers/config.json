@@ -1,3 +1,4 @@
 {
-    "play_hitmarker_sounds": false
+    "play_hitmarker_sounds": false,
+    "animated_hitmarkers": true
 }

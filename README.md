@@ -4,10 +4,21 @@ This is an unofficial modification of [Glutanimate's original Hitmarkers](https:
 
 ## What's new in this fork
 
+### Animated feedback prototype (2026-11-28)
+
+| Rating | Effect | Duration | Nominal size |
+| --- | --- | --- | --- |
+| Again | Single crimson damage vignette around the Anki window | 240 ms | Window perimeter |
+| Hard | Small muted amber hitmarker | 140 ms | 48 px |
+| Good | Classic white hitmarker, instant impact pulse | 180 ms | 64 px |
+| Easy | Provisional cyan expanded reticle, stronger pulse | 220 ms | 80 px |
+
+Effects use a transparent, mouse-pass-through Qt child widget and a short-lived timer. They do not intentionally delay card advancement. Easy is a provisional design. The new renderer is enabled by default; set `animated_hitmarkers` to `false` in Config to revert to the original static PNG behavior. Custom PNGs take precedence. Runtime testing on macOS and other desktop platforms is still required.
+
+
 - Optional hitmarker audio, **off by default**, to avoid interrupting other answer sounds and card audio.
 - Separate optional transparent PNG images for Again, Hard, Good, and Easy.
-- Automatic fallback to the original images if custom files are absent.
-- Existing visual size (64 px wide) and duration (200 ms) remain unchanged.
+- Automatic fallback to built-in animated effects (or original images when animation is disabled) if custom files are absent.
 
 ### Configuration
 
@@ -15,7 +26,8 @@ In Anki, go to **Tools → Add-ons → Hitmarkers → Config**:
 
 ```json
 {
-    "play_hitmarker_sounds": false
+    "play_hitmarker_sounds": false,
+    "animated_hitmarkers": true
 }
 ```
 
@@ -36,9 +48,9 @@ The existing `images/hitmarkers/` folder also accepts these custom filenames. No
 
 ### Installing the fork
 
-Build from this repository using the instructions below. Alternatively, for an existing v0.2.0 installation, back up the add-on folder and replace its `feedback.py` and `reviewer.py` with the corresponding files from `src/hitmarkers/`. Copy `config.json` and `config.md` into the installed add-on's root folder and restart Anki. The upstream AnkiWeb listing and original releases below do **not** contain these fork modifications. No fork-specific release has been published yet.
+Build from this repository using the instructions below. Alternatively, for an existing v0.2.0 installation, back up the add-on folder and replace its `feedback.py` and `reviewer.py` with the corresponding files from `src/hitmarkers/`, and add the new `effects.py` alongside them. Copy `config.json` and `config.md` into the installed add-on's root folder and restart Anki. The upstream AnkiWeb listing and original releases below do **not** contain these fork modifications. No fork-specific release has been published yet.
 
-The fork's changes have been checked for Python syntax and image fallback logic; they have not been tested end-to-end in a running Anki GUI.
+The animated prototype has not been tested end-to-end in a running Anki GUI. Disable animation in Config if it does not work as intended.
 
 ---
 
