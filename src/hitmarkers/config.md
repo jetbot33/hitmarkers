@@ -1,0 +1,1 @@
+**play_hitmarker_sounds**: Set to `true` to play the original Hitmarkers sounds, or `false` to show visual hitmarkers only. Defaults to `false` to avoid interference with card audio and other answer sounds. The visual effect is unchanged.

@@ -12,6 +12,12 @@ If you enjoy Hitmarkers, please consider supporting my work on Patreon:
 
 ## [Unreleased]
 
+### Unofficial fork changes (2026-11-28)
+
+- Added a persistent sound on/off configuration, disabled by default.
+- Added optional per-rating PNG images with original image fallbacks and user_files precedence.
+- Documented configuration, custom images, and installation of the unofficial fork.
+
 ## [0.2.0] - 2024-01-29
 
 ### [Download](https://github.com/glutanimate/hitmarkers/releases/tag/v0.2.0)

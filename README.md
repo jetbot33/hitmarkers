@@ -1,3 +1,49 @@
+# Hitmarkers — unofficial customized fork
+
+This is an unofficial modification of [Glutanimate's original Hitmarkers](https://github.com/glutanimate/hitmarkers), based on v0.2.0. The original project and its license remain credited below. The modifications are not endorsed by the original author.
+
+## What's new in this fork
+
+- Optional hitmarker audio, **off by default**, to avoid interrupting other answer sounds and card audio.
+- Separate optional transparent PNG images for Again, Hard, Good, and Easy.
+- Automatic fallback to the original images if custom files are absent.
+- Existing visual size (64 px wide) and duration (200 ms) remain unchanged.
+
+### Configuration
+
+In Anki, go to **Tools → Add-ons → Hitmarkers → Config**:
+
+```json
+{
+    "play_hitmarker_sounds": false
+}
+```
+
+Set the value to `true` to restore the original hitmarker audio. With audio enabled, the original shared Anki audio queue behavior is unchanged and may interrupt other sounds.
+
+### Custom rating images
+
+Open the add-on's folder via **Tools → Add-ons → Hitmarkers → View Files**. Create the folder `user_files/images/hitmarkers/` if needed, and place any of the following PNG files there. This is preferred over modifying the bundled image folder because Anki preserves `user_files` during add-on updates.
+
+| Answer | Custom image | Original fallback |
+| --- | --- | --- |
+| Again | `again.png` | `lapsed.png` |
+| Hard | `hard.png` | `passed.png` |
+| Good | `good.png` | `passed.png` |
+| Easy | `easy.png` | `passed.png` |
+
+The existing `images/hitmarkers/` folder also accepts these custom filenames. No custom graphics are bundled in this fork yet. Transparent PNGs with square dimensions (e.g. 256 × 256) work well.
+
+### Installing the fork
+
+Build from this repository using the instructions below. Alternatively, for an existing v0.2.0 installation, back up the add-on folder and replace its `feedback.py` and `reviewer.py` with the corresponding files from `src/hitmarkers/`. Copy `config.json` and `config.md` into the installed add-on's root folder and restart Anki. The upstream AnkiWeb listing and original releases below do **not** contain these fork modifications. No fork-specific release has been published yet.
+
+The fork's changes have been checked for Python syntax and image fallback logic; they have not been tested end-to-end in a running Anki GUI.
+
+---
+
+## Original project documentation
+
 <p align="center"><img src="screenshots/screencast.gif"></p>
 
 <h2 align="center">Hitmarkers for Anki</h2>

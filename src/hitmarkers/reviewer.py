@@ -29,6 +29,8 @@
 #
 # Any modifications to this file must keep this entire header intact.
 
+# Fork modification (2026-11-28): optional individual rating images.
+from pathlib import Path
 from typing import NamedTuple, Optional
 
 from anki.cards import Card
@@ -39,9 +41,10 @@ from aqt.utils import show_warning
 from .consts import ADDON_NAME, PACKAGE_PATH, USER_FILES_PATH
 from .feedback import confirm
 
-# TODO?: configurable
+# Optional per-rating images, with original image fallback.
 _DEFAULT_MEDIA_SET = "hitmarkers"
 _DEFAULT_DURATION = 200
+_RATING_IMAGES = {1: "again.png", 2: "hard.png", 3: "good.png", 4: "easy.png"}
 
 
 class MediaPaths(NamedTuple):
@@ -65,6 +68,17 @@ def _get_media_paths(set_name: str, media_type: str) -> Optional[MediaPaths]:
     return None
 
 
+def _get_rating_image(set_name: str, ease: int, fallback: str) -> str:
+    filename = _RATING_IMAGES.get(ease)
+    if filename:
+        # Prefer user_files so custom images can survive add-on updates.
+        for root in (USER_FILES_PATH, PACKAGE_PATH):
+            candidate = root / "images" / set_name / filename
+            if candidate.is_file():
+                return str(candidate)
+    return fallback
+
+
 def on_answer_card(reviewer: Reviewer, card: Card, ease: int):
     image_set = _DEFAULT_MEDIA_SET
     audio_set = _DEFAULT_MEDIA_SET
@@ -83,9 +97,11 @@ def on_answer_card(reviewer: Reviewer, card: Card, ease: int):
         return
 
     if ease == 1:
-        confirm(image_paths.lapsed, sound_paths.lapsed, duration)
+        image = _get_rating_image(image_set, ease, image_paths.lapsed)
+        confirm(image, sound_paths.lapsed, duration)
     elif ease in (2, 3, 4):
-        confirm(image_paths.passed, sound_paths.passed, duration)
+        image = _get_rating_image(image_set, ease, image_paths.passed)
+        confirm(image, sound_paths.passed, duration)
 
 
 def hook_into_reviewer():

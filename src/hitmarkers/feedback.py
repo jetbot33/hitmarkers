@@ -30,7 +30,11 @@
 # Any modifications to this file must keep this entire header intact.
 
 """
-Visual feedback
+Visual feedback (with optional audio toggle).
+
+Original source: https://github.com/glutanimate/hitmarkers/blob/main/src/hitmarkers/feedback.py
+Audio toggle patch: play_hitmarker_sounds in config.json, off by default.
+Modified in this fork on 2026-11-28.
 """
 
 from pathlib import Path
@@ -85,7 +89,9 @@ def confirm(image_path: str, audio_path: str, period: int):
         _timer = mw.progress.timer(period, close_confirm, False, parent=parent)
         _lab = lab
 
-    if Path(audio_path).is_file():
+    # Read saved config for each answer; visuals are unaffected.
+    settings = mw.addonManager.getConfig(__name__) or {}
+    if settings.get("play_hitmarker_sounds", False) and Path(audio_path).is_file():
         mw.progress.single_shot(
             1, lambda: av_player.play_file(filename=audio_path), False
         )
