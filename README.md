@@ -30,11 +30,17 @@ In Anki, go to **Tools → Add-ons → Hitmarkers → Config**:
     "animated_hitmarkers": true,
     "hard_size": 60,
     "good_size": 80,
-    "easy_size": 104
+    "easy_size": 104,
+    "size_percent": 100,
+    "again_color": "crimson",
+    "hard_color": "amber",
+    "good_color": "pale_green",
+    "easy_color": "electric_blue",
+    "easy_outer_color": "auto"
 }
 ```
 
-Set `play_hitmarker_sounds` to `true` to restore the original hitmarker audio. Adjust the three size settings (whole numbers from 16 to 256 logical pixels) to tune animated hitmarkers independently. The original static renderer retains its 64 px size. With audio enabled, the original shared Anki audio queue behavior is unchanged and may interrupt other sounds.
+Set `play_hitmarker_sounds` to `true` to restore the original hitmarker audio. Adjust the three size settings (whole numbers from 16 to 256 logical pixels) to tune animated hitmarkers independently. Use `size_percent` (25–250, default 100) to scale all animated center hitmarkers proportionally, including their stroke widths and burst. Again’s built-in peripheral vignette is unchanged in size. Choose named color presets or custom #RRGGBB hex strings for each rating: Good supports `pale_green`, `emerald_green` and `white`; Easy supports `electric_blue` and `deep_blue`. Easy’s outer segments automatically coordinate with its core unless `easy_outer_color` is set to a custom hex color. See the in-app Config help for details. The original static renderer retains its 64 px size and custom PNG colors are unchanged. With audio enabled, the original shared Anki audio queue behavior is unchanged and may interrupt other sounds.
 
 ### Custom rating images
 

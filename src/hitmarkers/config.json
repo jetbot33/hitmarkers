@@ -3,5 +3,11 @@
     "animated_hitmarkers": true,
     "hard_size": 60,
     "good_size": 80,
-    "easy_size": 104
+    "easy_size": 104,
+    "size_percent": 100,
+    "again_color": "crimson",
+    "hard_color": "amber",
+    "good_color": "pale_green",
+    "easy_color": "electric_blue",
+    "easy_outer_color": "auto"
 }

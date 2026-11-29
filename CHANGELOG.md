@@ -12,6 +12,8 @@ If you enjoy Hitmarkers, please consider supporting my work on Patreon:
 
 ## [Unreleased]
 
+- Added configurable colors for all four ratings, named green/blue presets, automatic or custom Easy burst color, and a global proportional size percentage for animated center hitmarkers. Defaults preserve the previous look.
+
 - Refined Good's color to pale green (#8FE6A8); geometry and animation unchanged.
 
 - Changed Good to emerald green (#42D66B). Enhanced Easy with a brighter initial core, longer central arms, tighter recoil and a faster, decelerating outer burst; preserved 280 ms duration and centered placement.

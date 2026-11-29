@@ -3,3 +3,17 @@
 **animated_hitmarkers**: Set to `true` (default) for the new animated effects. Set to `false` to restore the previous static PNG renderer. Custom rating PNGs override the corresponding built-in effect in either mode.
 
 **hard_size**, **good_size**, **easy_size**: Nominal animated hitmarker sizes in Qt logical pixels (defaults 60, 80, 104). Use whole numbers from 16 to 256. Invalid values fall back to the respective defaults. These settings also apply to custom PNGs in animated mode; the legacy static renderer stays at 64 px. Changes are read on each answer.
+
+**size_percent**: Global scale for all three animated center hitmarkers (and animated custom PNGs). `100` = unchanged, `125` = 25% larger, `75` = 25% smaller. Range 25–250. Scales geometry, stroke thickness, outlines and the Easy burst proportionally. The built-in Again vignette stays window-sized. The legacy static renderer remains unchanged.
+
+**again_color**: `"crimson"` (default) or a custom hex color such as `"#EF3542"`.
+
+**hard_color**: `"amber"` (default) or a custom hex color.
+
+**good_color**: `"pale_green"` (#8FE6A8, default), `"emerald_green"` (#42D66B), `"white"` (#FFFFFF), or a custom hex color.
+
+**easy_color**: `"electric_blue"` (#389BFF, default), `"deep_blue"` (#2979FF), or a custom hex color. The outer burst and initial flash adapt automatically to the core color.
+
+**easy_outer_color**: `"auto"` (default) for a matching lighter color, or a custom hex color to override the outer burst. The initial core flash still adapts to the core color.
+
+Use six-digit hex strings starting with #. Invalid values fall back to defaults (or automatic outer color). Named presets are case-insensitive and accept spaces or hyphens in place of underscores. Colors affect built-in effects only; custom PNG artwork is not recolored. Settings are read on each answer.

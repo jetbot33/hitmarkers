@@ -45,7 +45,55 @@ STYLES = {
 }
 
 _SIZE_KEYS = {2: "hard_size", 3: "good_size", 4: "easy_size"}
-_EASY_OUTER_COLOR = "#83C7FF"
+_COLOR_KEYS = {1: "again_color", 2: "hard_color", 3: "good_color", 4: "easy_color"}
+_COLOR_PRESETS = {
+    1: {"crimson": "#EF3542"},
+    2: {"amber": "#D6A14B"},
+    3: {"pale_green": "#8FE6A8", "emerald_green": "#42D66B", "white": "#FFFFFF"},
+    4: {"electric_blue": "#389BFF", "deep_blue": "#2979FF"},
+}
+
+
+def _hex_color(value):
+    if (isinstance(value, str) and len(value) == 7 and value[0] == "#"
+            and all(c in "0123456789abcdefABCDEF" for c in value[1:])):
+        return value.upper()
+    return None
+
+
+def hitmarker_color(ease, settings=None):
+    value = (settings or {}).get(_COLOR_KEYS[ease])
+    if isinstance(value, str):
+        value = value.strip()
+        preset = _COLOR_PRESETS[ease].get(value.lower().replace(" ", "_").replace("-", "_"))
+        return preset or _hex_color(value) or STYLES[ease][2]
+    return STYLES[ease][2]
+
+
+def hitmarker_scale(settings=None):
+    value = (settings or {}).get("size_percent", 100)
+    if type(value) not in (int, float) or not 25 <= value <= 250:
+        return 1.0
+    return value / 100.0
+
+
+def _lighten(color, amount):
+    c = QColor(color)
+    return QColor(*(round(v + (255 - v) * amount)
+                    for v in (c.red(), c.green(), c.blue())))
+
+
+def easy_palette(core, settings=None):
+    # Preserve the existing two-tone palette, with a matching deep-blue option.
+    palettes = {
+        "#389BFF": ("#83C7FF", "#8BCBFF"),
+        "#2979FF": ("#78ADFF", "#8CB9FF"),
+    }
+    outer, flash = palettes.get(core, (None, None))
+    custom = _hex_color((settings or {}).get("easy_outer_color"))
+    return (custom or outer or _lighten(core, 0.38),
+            flash or _lighten(core, 0.44))
+
 
 
 def _interpolate(t, frames):
@@ -87,6 +135,9 @@ class ReviewEffect(QWidget):
         self.ease = ease
         self.duration, self.size, self.color, self.thickness, self.peak = STYLES[ease]
         self.size = hitmarker_size(ease, settings)
+        self.global_scale = hitmarker_scale(settings)
+        self.color = hitmarker_color(ease, settings)
+        self.outer_color, self.flash_color = easy_palette(self.color, settings) if ease == 4 else (None, None)
         self.pixmap = QPixmap(custom_image) if custom_image else QPixmap()
         if ease == 4 and not self.pixmap.isNull():
             # Preserve the original single-pulse behavior for custom images.
@@ -148,11 +199,17 @@ class ReviewEffect(QWidget):
             (QRectF(0, 0, depth, h), (0, 0, depth, 0)),
             (QRectF(w - depth, 0, depth, h), (w, 0, w - depth, 0)),
         )
+        edge_color = QColor(self.color)
+        inner_color = QColor("#C11928") if self.color == "#EF3542" else edge_color.darker(125)
+        edge_color.setAlpha(205)
+        inner_color.setAlpha(100)
+        transparent_color = QColor(inner_color)
+        transparent_color.setAlpha(0)
         for rect, coords in edges:
             gradient = QLinearGradient(*coords)
-            gradient.setColorAt(0.0, QColor(239, 53, 66, 205))
-            gradient.setColorAt(0.35, QColor(193, 25, 40, 100))
-            gradient.setColorAt(1.0, QColor(193, 25, 40, 0))
+            gradient.setColorAt(0.0, edge_color)
+            gradient.setColorAt(0.35, inner_color)
+            gradient.setColorAt(1.0, transparent_color)
             painter.fillRect(rect, QBrush(gradient))
 
     def paint_critical(self, painter, t):
@@ -170,15 +227,16 @@ class ReviewEffect(QWidget):
         # This ensures the flash is visible, rather than hidden by another stroke.
         flash = _interpolate(t, ((0.0, 1.0), (0.14, 0.0), (1.0, 0.0)))
         normal = QColor(self.color)
-        bright = QColor("#8BCBFF")
+        bright = QColor(self.flash_color)
         core_color = QColor(
             round(normal.red() + (bright.red() - normal.red()) * flash),
             round(normal.green() + (bright.green() - normal.green()) * flash),
             round(normal.blue() + (bright.blue() - normal.blue()) * flash),
         )
         painter.translate(self.width() / 2.0, self.height() / 2.0)
+        painter.scale(self.global_scale, self.global_scale)
         self.paint_diagonals(painter, 0.40, 0.52, outer_scale,
-                             outer_alpha, _EASY_OUTER_COLOR, 5.0)
+                             outer_alpha, self.outer_color, 5.0)
         self.paint_diagonals(painter, 0.10, 0.34, core_scale,
                              core_alpha, core_color, self.thickness)
 
@@ -206,7 +264,7 @@ class ReviewEffect(QWidget):
         fade = 1.0 if t <= 0.38 else max(0.0, (1.0 - t) / 0.62)
         painter.setOpacity(fade)
         painter.translate(self.width() / 2.0, self.height() / 2.0)
-        painter.scale(pulse, pulse)
+        painter.scale(pulse * self.global_scale, pulse * self.global_scale)
 
         if not self.pixmap.isNull():
             w = float(self.size)
