@@ -14,6 +14,8 @@ If you enjoy Hitmarkers, please consider supporting my work on Patreon:
 
 ### Unofficial fork changes (2026-11-28)
 
+- Fixed the obsolete mandatory PNG/WAV check: built-in animations work without any media files; missing optional assets no longer interrupt reviews.
+
 - Added an animated damage vignette and three differentiated hitmarkers, with Easy provisional.
 - Added a configuration toggle to restore the static renderer.
 - Preserved custom rating images and the audio toggle.

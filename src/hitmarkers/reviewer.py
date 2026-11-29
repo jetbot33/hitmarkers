@@ -29,79 +29,43 @@
 #
 # Any modifications to this file must keep this entire header intact.
 
-# Fork modification (2026-11-28): optional individual rating images.
-from pathlib import Path
-from typing import NamedTuple, Optional
+# Fork modification: optional media; animated effects do not require PNG/WAV files.
+from typing import Optional
 
 from anki.cards import Card
 from aqt.gui_hooks import reviewer_did_answer_card
 from aqt.reviewer import Reviewer
-from aqt.utils import show_warning
 
-from .consts import ADDON_NAME, PACKAGE_PATH, USER_FILES_PATH
+from .consts import PACKAGE_PATH, USER_FILES_PATH
 from .feedback import confirm
 
-# Optional per-rating images, with original image fallback.
 _DEFAULT_MEDIA_SET = "hitmarkers"
 _DEFAULT_DURATION = 200
 _RATING_IMAGES = {1: "again.png", 2: "hard.png", 3: "good.png", 4: "easy.png"}
 
 
-class MediaPaths(NamedTuple):
-    passed: str
-    lapsed: str
-
-
-def _get_media_paths(set_name: str, media_type: str) -> Optional[MediaPaths]:
-    default_path = PACKAGE_PATH / media_type
-    user_path = USER_FILES_PATH / media_type
-
-    extension = "png" if media_type == "images" else "wav"
-
-    for path in (default_path, user_path):
-        path_passed = path / set_name / f"passed.{extension}"
-        path_lapsed = path / set_name / f"lapsed.{extension}"
-
-        if path_passed.is_file() or path_lapsed.is_file():
-            return MediaPaths(str(path_passed), str(path_lapsed))
-
-    return None
-
-
-def _get_rating_image(set_name: str, ease: int) -> Optional[str]:
-    filename = _RATING_IMAGES.get(ease)
-    if filename:
-        # Prefer user_files so custom images can survive add-on updates.
-        for root in (USER_FILES_PATH, PACKAGE_PATH):
-            candidate = root / "images" / set_name / filename
-            if candidate.is_file():
-                return str(candidate)
+def _find_media(media_type: str, filename: str) -> Optional[str]:
+    # Each file is optional. Prefer user overrides over bundled files.
+    for root in (USER_FILES_PATH, PACKAGE_PATH):
+        candidate = root / media_type / _DEFAULT_MEDIA_SET / filename
+        if candidate.is_file():
+            return str(candidate)
     return None
 
 
 def on_answer_card(reviewer: Reviewer, card: Card, ease: int):
-    image_set = _DEFAULT_MEDIA_SET
-    audio_set = _DEFAULT_MEDIA_SET
-    duration = _DEFAULT_DURATION
-
-    image_paths = _get_media_paths(image_set, "images")
-    sound_paths = _get_media_paths(audio_set, "sounds")
-
-    if image_paths is None or sound_paths is None:
-        show_warning(
-            f"{ADDON_NAME} is not configured correctly: Could not find images or audio "
-            f"for '{image_set}'' media set. Please reset the configuration to the "
-            "defaults and try again. If that does not work, "
-            "please redownload the add-on."
-        )
+    if ease not in _RATING_IMAGES:
         return
 
-    if ease == 1:
-        custom = _get_rating_image(image_set, ease)
-        confirm(custom or image_paths.lapsed, sound_paths.lapsed, duration, ease, custom)
-    elif ease in (2, 3, 4):
-        custom = _get_rating_image(image_set, ease)
-        confirm(custom or image_paths.passed, sound_paths.passed, duration, ease, custom)
+    custom = _find_media("images", _RATING_IMAGES[ease])
+    result = "lapsed" if ease == 1 else "passed"
+    image = custom or _find_media("images", result + ".png") or ""
+    sound = _find_media("sounds", result + ".wav") or ""
+
+    # Built-in animations render without any media. In static mode, a
+    # missing PNG simply skips the visual; a missing WAV skips audio.
+    # Empty strings are safe for feedback.confirm's Path(...).is_file().
+    confirm(image, sound, _DEFAULT_DURATION, ease, custom)
 
 
 def hook_into_reviewer():
