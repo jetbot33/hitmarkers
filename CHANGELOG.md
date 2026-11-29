@@ -12,6 +12,8 @@ If you enjoy Hitmarkers, please consider supporting my work on Patreon:
 
 ## [Unreleased]
 
+- Increased the default global size to 120%, retaining the 60:80:104 base size proportions. Existing saved size preferences remain respected.
+
 - Added configurable colors for all four ratings, named green/blue presets, automatic or custom Easy burst color, and a global proportional size percentage for animated center hitmarkers. Defaults preserve the previous look.
 
 - Refined Good's color to pale green (#8FE6A8); geometry and animation unchanged.

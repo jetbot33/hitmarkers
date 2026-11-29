@@ -4,7 +4,7 @@
 
 **hard_size**, **good_size**, **easy_size**: Nominal animated hitmarker sizes in Qt logical pixels (defaults 60, 80, 104). Use whole numbers from 16 to 256. Invalid values fall back to the respective defaults. These settings also apply to custom PNGs in animated mode; the legacy static renderer stays at 64 px. Changes are read on each answer.
 
-**size_percent**: Global scale for all three animated center hitmarkers (and animated custom PNGs). `100` = unchanged, `125` = 25% larger, `75` = 25% smaller. Range 25–250. Scales geometry, stroke thickness, outlines and the Easy burst proportionally. The built-in Again vignette stays window-sized. The legacy static renderer remains unchanged.
+**size_percent**: Global scale for all three animated center hitmarkers (and animated custom PNGs). `120` = default (20% larger than base sizes), `100` = base sizes, `125` = 25% larger than base sizes, `75` = 25% smaller. Range 25–250. Scales geometry, stroke thickness, outlines and the Easy burst proportionally. The built-in Again vignette stays window-sized. The legacy static renderer remains unchanged.
 
 **again_color**: `"crimson"` (default) or a custom hex color such as `"#EF3542"`.
 

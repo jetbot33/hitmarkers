@@ -71,9 +71,9 @@ def hitmarker_color(ease, settings=None):
 
 
 def hitmarker_scale(settings=None):
-    value = (settings or {}).get("size_percent", 100)
+    value = (settings or {}).get("size_percent", 120)
     if type(value) not in (int, float) or not 25 <= value <= 250:
-        return 1.0
+        return 1.2
     return value / 100.0
 
 
