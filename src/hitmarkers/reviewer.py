@@ -33,11 +33,16 @@
 from typing import Optional
 
 from anki.cards import Card
-from aqt.gui_hooks import reviewer_did_answer_card
+from anki.consts import (
+    CARD_TYPE_NEW, CARD_TYPE_LRN, CARD_TYPE_REV, QUEUE_TYPE_PREVIEW,
+)
+from aqt import mw
+from aqt.gui_hooks import reviewer_did_answer_card, reviewer_will_answer_card
 from aqt.reviewer import Reviewer
 
 from .consts import PACKAGE_PATH, USER_FILES_PATH
 from .feedback import confirm
+from .achievements import show_achievement
 
 _DEFAULT_MEDIA_SET = "hitmarkers"
 _DEFAULT_DURATION = 200
@@ -53,7 +58,30 @@ def _find_media(media_type: str, filename: str) -> Optional[str]:
     return None
 
 
+_before_answer = None
+
+
+def milestone_flags(old_type, old_interval, new_type, new_interval):
+    """Detect scheduling transitions, not answer button labels."""
+    if new_type != CARD_TYPE_REV:
+        return False, False
+    learned = old_type in (CARD_TYPE_NEW, CARD_TYPE_LRN)
+    mastered = old_interval < 21 <= new_interval
+    return learned, mastered
+
+
+def before_answer_card(ease_tuple, reviewer: Reviewer, card: Card):
+    global _before_answer
+    # Store primitives: Anki reloads the same Card object after scheduling.
+    _before_answer = (
+        card.id, card.type, card.ivl, card.queue
+    ) if ease_tuple[0] else None
+    return ease_tuple
+
+
 def on_answer_card(reviewer: Reviewer, card: Card, ease: int):
+    global _before_answer
+    before, _before_answer = _before_answer, None
     if ease not in _RATING_IMAGES:
         return
 
@@ -67,6 +95,19 @@ def on_answer_card(reviewer: Reviewer, card: Card, ease: int):
     # Empty strings are safe for feedback.confirm's Path(...).is_file().
     confirm(image, sound, _DEFAULT_DURATION, ease, custom)
 
+    if mw is None or before is None or before[0] != card.id:
+        return
+    if before[3] == QUEUE_TYPE_PREVIEW or card.queue == QUEUE_TYPE_PREVIEW:
+        return
+    learned, mastered = milestone_flags(before[1], before[2], card.type, card.ivl)
+    settings = mw.addonManager.getConfig(__name__) or {}
+    # A direct leap into maturity receives the higher achievement only.
+    if mastered and settings.get("show_prestige", True):
+        show_achievement(mw, "prestige")
+    elif learned and settings.get("show_promoted", True):
+        show_achievement(mw, "promoted")
+
 
 def hook_into_reviewer():
+    reviewer_will_answer_card.append(before_answer_card)
     reviewer_did_answer_card.append(on_answer_card)

@@ -9,5 +9,7 @@
     "hard_color": "amber",
     "good_color": "pale_green",
     "easy_color": "electric_blue",
-    "easy_outer_color": "auto"
+    "easy_outer_color": "auto",
+    "show_promoted": true,
+    "show_prestige": true
 }

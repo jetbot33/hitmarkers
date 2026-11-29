@@ -17,3 +17,7 @@
 **easy_outer_color**: `"auto"` (default) for a matching lighter color, or a custom hex color to override the outer burst. The initial core flash still adapts to the core color.
 
 Use six-digit hex strings starting with #. Invalid values fall back to defaults (or automatic outer color). Named presets are case-insensitive and accept spaces or hyphens in place of underscores. Colors affect built-in effects only; custom PNG artwork is not recolored. Settings are read on each answer.
+
+**show_promoted**: Show the top-right PROMOTED / CARD LEARNED notification when a new or learning card enters review for the first time in its current learning cycle. Default: true. Relearning after a lapse does not count as graduation.
+
+**show_prestige**: Show PRESTIGE / CARD MASTERED when a card enters or remains in review and its interval crosses from below 21 days to at least 21 days. Default: true. This is a scheduling milestone, not a guarantee of mastery. If both milestones occur on the same answer, Prestige takes precedence when enabled. A later lapse or reset followed by another qualifying crossing can earn the milestone again. Preview-only filtered reviews are excluded. Achievements are independent of hitmarkers and audio, and consecutive achievements queue rather than interrupt one another.

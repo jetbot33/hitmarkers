@@ -12,6 +12,8 @@ If you enjoy Hitmarkers, please consider supporting my work on Patreon:
 
 ## [Unreleased]
 
+- Added independent top-right Promoted and Prestige progression achievements with original metallic gold chevrons, sequential reveal, shine, and a Prestige hexagon burst. Detect real before/after scheduling transitions; queue consecutive achievements and preserve ordinary hitmarkers. Both are independently toggleable.
+
 - Increased built-in Again/Hard/Good/Easy durations to 400/250/350/450 ms with quick initial impacts, longer confirmation holds and controlled fades. Easy's outer burst ends at 300 ms while its core persists. Updated the precise timer to 8 ms for approximately 120 Hz animation updates; actual display refresh is platform-dependent. Custom PNG timing and legacy static mode are preserved.
 
 - Increased the default global size to 120%, retaining the 60:80:104 base size proportions. Existing saved size preferences remain respected.

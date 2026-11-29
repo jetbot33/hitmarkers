@@ -20,6 +20,13 @@ Effects use a transparent, mouse-pass-through Qt child widget and a short-lived 
 - Separate optional transparent PNG images for Again, Hard, Good, and Easy.
 - Automatic fallback to built-in animated effects (or original images when animation is disabled) if custom files are absent.
 
+### Progression achievements
+
+- **PROMOTED / CARD LEARNED**: New or learning card enters review (not relearning). Three metallic gold chevrons, sequential reveal and shine, 1,200 ms.
+- **PRESTIGE / CARD MASTERED**: Interval crosses from below 21 days to at least 21 days while entering or in review. Centered chevrons inside a metallic hexagon, assembly, golden burst and shine, 1,600 ms.
+
+Both appear in a separate mouse-transparent top-right HUD with an 8 ms animation timer, independently of center hitmarkers. Consecutive achievements queue. If both trigger on the same answer, enabled Prestige takes precedence. Mastery is a scheduling milestone, not a guarantee of recall. Both notifications can be disabled independently in Config. No new audio or external artwork is required.
+
 ### Configuration
 
 In Anki, go to **Tools → Add-ons → Hitmarkers → Config**:
@@ -36,7 +43,9 @@ In Anki, go to **Tools → Add-ons → Hitmarkers → Config**:
     "hard_color": "amber",
     "good_color": "pale_green",
     "easy_color": "electric_blue",
-    "easy_outer_color": "auto"
+    "easy_outer_color": "auto",
+    "show_promoted": true,
+    "show_prestige": true
 }
 ```
 
@@ -57,7 +66,7 @@ The existing `images/hitmarkers/` folder also accepts these custom filenames. No
 
 ### Installing the fork
 
-Build from this repository using the instructions below. Alternatively, for an existing v0.2.0 installation, back up the add-on folder and replace its `feedback.py` and `reviewer.py` with the corresponding files from `src/hitmarkers/`, and add the new `effects.py` alongside them. Copy `config.json` and `config.md` into the installed add-on's root folder and restart Anki. The upstream AnkiWeb listing and original releases below do **not** contain these fork modifications. No fork-specific release has been published yet.
+Build from this repository using the instructions below. Alternatively, for an existing v0.2.0 installation, back up the add-on folder and replace its `feedback.py` and `reviewer.py` with the corresponding files from `src/hitmarkers/`, and add the new `effects.py` and `achievements.py` alongside them. Copy `config.json` and `config.md` into the installed add-on's root folder and restart Anki. The upstream AnkiWeb listing and original releases below do **not** contain these fork modifications. No fork-specific release has been published yet.
 
 The animated prototype has not been tested end-to-end in a running Anki GUI. Disable animation in Config if it does not work as intended.
 
