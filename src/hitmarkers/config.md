@@ -1,3 +1,9 @@
+## Graphical settings
+
+Open **Tools → Add-ons → Hitmarkers → Config** to use the native configuration dialog. The General, Appearance, and Awards tabs share an interactive reviewer preview. Adjustments are previewed without saving; click Save to persist them, or Cancel to discard them. Restore Defaults resets the draft only until Save is clicked. The preview uses the same animated Qt renderer, actual custom PNGs when present, and the original static artwork when animation is disabled. All previews are silent and independent of review scheduling. Achievement preview buttons are available even if the corresponding award is disabled for real reviews. Light/dark preview mode is for auditioning effects only.
+
+The JSON keys below remain supported for compatibility with existing settings.
+
 **play_hitmarker_sounds**: Set to `true` to play the original Hitmarkers sounds, or `false` to mute them. Defaults to `false` to avoid interference with other answer sounds.
 
 **animated_hitmarkers**: Set to `true` (default) for the new animated effects. Set to `false` to restore the previous static PNG renderer. Custom rating PNGs override the corresponding built-in effect in either mode.
