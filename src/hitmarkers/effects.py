@@ -32,7 +32,7 @@
 """Animated FPS-inspired review effects, added in the unofficial fork (2026-11-28)."""
 
 from aqt.qt import (
-    QColor, QElapsedTimer, QLinearGradient, QPainter, QPen, QPixmap,
+    QBrush, QColor, QElapsedTimer, QLinearGradient, QPainter, QPen, QPixmap,
     QPointF, QRectF, Qt, QTimer, QWidget,
 )
 
@@ -122,7 +122,7 @@ class ReviewEffect(QWidget):
             gradient.setColorAt(0.0, QColor(239, 53, 66, 205))
             gradient.setColorAt(0.35, QColor(193, 25, 40, 100))
             gradient.setColorAt(1.0, QColor(193, 25, 40, 0))
-            painter.fillRect(rect, gradient)
+            painter.fillRect(rect, QBrush(gradient))
 
     def paint_hit(self, painter, t):
         # Instant impact, short settle, then fade. No delay to the reviewer.
