@@ -41,10 +41,20 @@ STYLES = {
     1: (240, 64, "#EF3542", 4.0, 1.0),
     2: (140, 60, "#D6A14B", 3.0, 1.05),
     3: (180, 80, "#FFFFFF", 4.0, 1.13),
-    4: (220, 104, "#6AEBFA", 4.5, 1.20),
+    4: (280, 104, "#389BFF", 7.0, 1.20),
 }
 
 _SIZE_KEYS = {2: "hard_size", 3: "good_size", 4: "easy_size"}
+_EASY_OUTER_COLOR = "#83C7FF"
+
+
+def _interpolate(t, frames):
+    """Piecewise-linear keyframes, evaluated against elapsed time."""
+    for (t0, v0), (t1, v1) in zip(frames, frames[1:]):
+        if t <= t1:
+            return v0 + (v1 - v0) * max(0.0, (t - t0) / (t1 - t0))
+    return frames[-1][1]
+
 
 
 def hitmarker_size(ease, settings=None):
@@ -78,6 +88,9 @@ class ReviewEffect(QWidget):
         self.duration, self.size, self.color, self.thickness, self.peak = STYLES[ease]
         self.size = hitmarker_size(ease, settings)
         self.pixmap = QPixmap(custom_image) if custom_image else QPixmap()
+        if ease == 4 and not self.pixmap.isNull():
+            # Preserve the original single-pulse behavior for custom images.
+            self.duration = 220
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAutoFillBackground(False)
@@ -115,6 +128,8 @@ class ReviewEffect(QWidget):
             painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             if self.ease == 1 and self.pixmap.isNull():
                 self.paint_damage(painter, t)
+            elif self.ease == 4 and self.pixmap.isNull():
+                self.paint_critical(painter, t)
             else:
                 self.paint_hit(painter, t)
         finally:
@@ -140,6 +155,41 @@ class ReviewEffect(QWidget):
             gradient.setColorAt(1.0, QColor(193, 25, 40, 0))
             painter.fillRect(rect, QBrush(gradient))
 
+    def paint_critical(self, painter, t):
+        # Heavy blue impact snaps inward as lighter diagonal segments eject.
+        # Opposing motion is time-based rather than frame-count-dependent.
+        core_scale = _interpolate(t, ((0.0, 1.25), (0.17, 0.86),
+                                      (0.38, 1.0), (1.0, 0.98)))
+        outer_scale = _interpolate(t, ((0.0, 0.90), (0.17, 1.08),
+                                       (0.38, 1.28), (1.0, 1.52)))
+        core_alpha = _interpolate(t, ((0.0, 1.0), (0.38, 1.0), (1.0, 0.0)))
+        outer_alpha = _interpolate(t, ((0.0, 1.0), (0.17, 1.0),
+                                       (0.38, 0.70), (1.0, 0.0)))
+        painter.translate(self.width() / 2.0, self.height() / 2.0)
+        # At impact the segments nearly touch, then visibly separate.
+        self.paint_diagonals(painter, 0.38, 0.50, outer_scale,
+                             outer_alpha, _EASY_OUTER_COLOR, 5.0)
+        self.paint_diagonals(painter, 0.10, 0.28, core_scale,
+                             core_alpha, self.color, self.thickness)
+
+    def paint_diagonals(self, painter, near, far, scale, opacity, color, width):
+        painter.save()
+        try:
+            painter.setOpacity(opacity)
+            painter.scale(scale, scale)
+            a, b = self.size * near, self.size * far
+            for ink, line_width in ((QColor(18, 20, 24, 190), width + 1.5),
+                                    (QColor(color), width)):
+                pen = QPen(ink)
+                pen.setWidthF(line_width)
+                pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+                painter.setPen(pen)
+                for sx, sy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+                    painter.drawLine(QPointF(sx * a, sy * a),
+                                     QPointF(sx * b, sy * b))
+        finally:
+            painter.restore()
+
     def paint_hit(self, painter, t):
         # Instant impact, short settle, then fade. No delay to the reviewer.
         pulse = 1.0 + (self.peak - 1.0) * max(0.0, 1.0 - t / 0.23)
@@ -155,21 +205,16 @@ class ReviewEffect(QWidget):
                                self.pixmap, QRectF(self.pixmap.rect()))
             return
 
-        # Four crisp diagonal arms. Easy adds an outer cardinal reticle.
-        r = self.size * (0.30 if self.ease == 4 else 0.43)
+        # Four crisp diagonal arms for the standard hit effect.
+        r = self.size * 0.43
         inner = r * 0.31
         lines = [
             (-r, -r, -inner, -inner), (r, -r, inner, -inner),
             (-r, r, -inner, inner), (r, r, inner, inner),
         ]
-        if self.ease == 4:
-            outer = self.size * 0.46
-            near = self.size * 0.33
-            lines.extend([(0, -outer, 0, -near), (0, outer, 0, near),
-                          (-outer, 0, -near, 0), (outer, 0, near, 0)])
         # Subtle dark outline keeps white visible on light-mode cards.
-        for i, (x1, y1, x2, y2) in enumerate(lines):
-            width = self.thickness if i < 4 else 2.5
+        for x1, y1, x2, y2 in lines:
+            width = self.thickness
             for color, line_width in ((QColor(18, 20, 24, 190), width + 1.5),
                                       (QColor(self.color), width)):
                 pen = QPen(color)

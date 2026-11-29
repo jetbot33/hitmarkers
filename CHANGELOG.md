@@ -12,6 +12,8 @@ If you enjoy Hitmarkers, please consider supporting my work on Patreon:
 
 ## [Unreleased]
 
+- Redesigned Easy as an electric-blue critical hit with lighter blue diagonal segments, a sharp inner recoil, and an outward split/fade over 280 ms. Other ratings and custom PNG animation behavior are unchanged.
+
 - Increased animated Hard/Good/Easy sizes to 60/80/104 logical pixels and made each independently configurable. Preserved center placement, timing, colors and damage vignette.
 
 ### Unofficial fork changes (2026-11-28)
