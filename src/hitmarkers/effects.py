@@ -130,9 +130,10 @@ def close_effect():
 
 
 class ReviewEffect(QWidget):
-    def __init__(self, parent, ease, custom_image=None, settings=None):
+    def __init__(self, parent, ease, custom_image=None, settings=None, finished=None):
         super().__init__(parent)
         self.ease = ease
+        self.finished = finished
         self.duration, self.size, self.color, self.thickness, self.peak = STYLES[ease]
         self.size = hitmarker_size(ease, settings)
         self.global_scale = hitmarker_scale(settings)
@@ -162,7 +163,13 @@ class ReviewEffect(QWidget):
     def tick(self):
         parent = self.parentWidget()
         if parent is None or self.clock.elapsed() >= self.duration:
-            close_effect()
+            if self.finished is None:
+                close_effect()
+            else:
+                self.timer.stop()
+                self.hide()
+                self.finished(self)
+                self.deleteLater()
             return
         if self.geometry() != parent.rect():
             self.setGeometry(parent.rect())
