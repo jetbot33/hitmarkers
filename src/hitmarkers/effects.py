@@ -38,10 +38,10 @@ from aqt.qt import (
 
 # duration (ms), nominal size (Qt logical px), color, line thickness, impact scale
 STYLES = {
-    1: (240, 64, "#EF3542", 4.0, 1.0),
-    2: (140, 60, "#D6A14B", 3.0, 1.05),
-    3: (180, 80, "#8FE6A8", 4.0, 1.13),
-    4: (280, 104, "#389BFF", 7.0, 1.20),
+    1: (400, 64, "#EF3542", 4.0, 1.0),
+    2: (250, 60, "#D6A14B", 3.0, 1.05),
+    3: (350, 80, "#8FE6A8", 4.0, 1.13),
+    4: (450, 104, "#389BFF", 7.0, 1.20),
 }
 
 _SIZE_KEYS = {2: "hard_size", 3: "good_size", 4: "easy_size"}
@@ -139,9 +139,9 @@ class ReviewEffect(QWidget):
         self.color = hitmarker_color(ease, settings)
         self.outer_color, self.flash_color = easy_palette(self.color, settings) if ease == 4 else (None, None)
         self.pixmap = QPixmap(custom_image) if custom_image else QPixmap()
-        if ease == 4 and not self.pixmap.isNull():
-            # Preserve the original single-pulse behavior for custom images.
-            self.duration = 220
+        if not self.pixmap.isNull():
+            # Custom artwork retains the previous single-pulse timing.
+            self.duration = {1: 240, 2: 140, 3: 180, 4: 220}[ease]
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAutoFillBackground(False)
@@ -149,7 +149,7 @@ class ReviewEffect(QWidget):
         self.clock = QElapsedTimer()
         self.timer = QTimer(self)
         self.timer.setTimerType(Qt.TimerType.PreciseTimer)
-        self.timer.setInterval(16)
+        self.timer.setInterval(8)  # Target ~120 Hz; actual repaint rate is platform-dependent.
         self.timer.timeout.connect(self.tick)
 
     def start(self):
@@ -192,7 +192,10 @@ class ReviewEffect(QWidget):
         depth = min(72.0, min(w, h) * 0.14)
         if depth <= 0:
             return
-        painter.setOpacity(0.82 * (1.0 - t) ** 1.25)
+        # Immediate damage flash, brief hold, then a smooth fade.
+        elapsed = t * self.duration
+        fade = max(0.0, (self.duration - elapsed) / (self.duration - 48.0))
+        painter.setOpacity(0.82 * min(1.0, fade) ** 1.25)
         edges = (
             (QRectF(0, 0, w, depth), (0, 0, 0, depth)),
             (QRectF(0, h - depth, w, depth), (0, h, 0, h - depth)),
@@ -215,17 +218,19 @@ class ReviewEffect(QWidget):
     def paint_critical(self, painter, t):
         # Heavy critical hit with a luminous impact, sharp inner recoil,
         # and rapidly ejecting outer segments that decelerate as they fade.
-        core_scale = _interpolate(t, ((0.0, 1.16), (0.14, 0.92),
-                                      (0.31, 1.0), (0.43, 1.0),
-                                      (1.0, 0.98)))
-        outer_scale = _interpolate(t, ((0.0, 0.99), (0.14, 1.24),
-                                       (0.38, 1.43), (1.0, 1.52)))
-        core_alpha = _interpolate(t, ((0.0, 1.0), (0.43, 1.0), (1.0, 0.0)))
-        outer_alpha = _interpolate(t, ((0.0, 1.0), (0.14, 1.0),
-                                       (0.38, 0.68), (1.0, 0.0)))
-        # Blend the core itself from luminous blue to its normal color.
-        # This ensures the flash is visible, rather than hidden by another stroke.
-        flash = _interpolate(t, ((0.0, 1.0), (0.14, 0.0), (1.0, 0.0)))
+        elapsed = t * self.duration
+        # Keep the initial recoil and flash at their original real-time speed.
+        core_scale = _interpolate(elapsed, ((0.0, 1.16), (39.0, 0.92),
+                                            (87.0, 1.0), (215.0, 1.0),
+                                            (450.0, 0.98)))
+        outer_scale = _interpolate(elapsed, ((0.0, 0.99), (42.0, 1.24),
+                                             (114.0, 1.43), (300.0, 1.52)))
+        core_alpha = _interpolate(elapsed, ((0.0, 1.0), (215.0, 1.0),
+                                            (450.0, 0.0)))
+        outer_alpha = _interpolate(elapsed, ((0.0, 1.0), (42.0, 1.0),
+                                             (114.0, 0.68), (300.0, 0.0)))
+        # The outer burst is gone before the central confirmation fades.
+        flash = _interpolate(elapsed, ((0.0, 1.0), (39.0, 0.0)))
         normal = QColor(self.color)
         bright = QColor(self.flash_color)
         core_color = QColor(
@@ -260,8 +265,15 @@ class ReviewEffect(QWidget):
 
     def paint_hit(self, painter, t):
         # Instant impact, short settle, then fade. No delay to the reviewer.
-        pulse = 1.0 + (self.peak - 1.0) * max(0.0, 1.0 - t / 0.23)
-        fade = 1.0 if t <= 0.38 else max(0.0, (1.0 - t) / 0.62)
+        if self.pixmap.isNull() and self.ease in (2, 3):
+            elapsed = t * self.duration
+            settle, hold = (32.0, 105.0) if self.ease == 2 else (41.0, 160.0)
+            pulse = 1.0 + (self.peak - 1.0) * max(0.0, 1.0 - elapsed / settle)
+            fade = min(1.0, max(0.0, (self.duration - elapsed) / (self.duration - hold)))
+        else:
+            # Preserve the legacy single-pulse curve for custom PNGs.
+            pulse = 1.0 + (self.peak - 1.0) * max(0.0, 1.0 - t / 0.23)
+            fade = 1.0 if t <= 0.38 else max(0.0, (1.0 - t) / 0.62)
         painter.setOpacity(fade)
         painter.translate(self.width() / 2.0, self.height() / 2.0)
         painter.scale(pulse * self.global_scale, pulse * self.global_scale)
