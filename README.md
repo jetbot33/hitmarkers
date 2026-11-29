@@ -10,10 +10,10 @@ This is an unofficial modification of [Glutanimate's original Hitmarkers](https:
 | --- | --- | --- | --- |
 | Again | Single crimson damage vignette around the Anki window | 240 ms | Window perimeter |
 | Hard | Small muted amber hitmarker | 140 ms | 60 px |
-| Good | Classic white hitmarker, instant impact pulse | 180 ms | 80 px |
-| Easy | Electric-blue critical hit with icy-blue outward diagonal segments | 280 ms | 104 px |
+| Good | Emerald-green hitmarker, instant impact pulse | 180 ms | 80 px |
+| Easy | Electric-blue critical hit with luminous flash, heavier core and icy-blue burst | 280 ms | 104 px |
 
-Effects use a transparent, mouse-pass-through Qt child widget and a short-lived timer. They do not intentionally delay card advancement. Easy uses independent inner recoil and outer expansion with a two-tone blue palette. The new renderer is enabled by default; set `animated_hitmarkers` to `false` in Config to revert to the original static PNG behavior. Custom PNGs take precedence. Runtime testing on macOS and other desktop platforms is still required.
+Effects use a transparent, mouse-pass-through Qt child widget and a short-lived timer. They do not intentionally delay card advancement. Easy uses a brief luminous blue impact, heavier central arms, sharp inner recoil and a decelerating outward burst with a two-tone blue palette. The new renderer is enabled by default; set `animated_hitmarkers` to `false` in Config to revert to the original static PNG behavior. Custom PNGs take precedence. Runtime testing on macOS and other desktop platforms is still required.
 
 
 - Optional hitmarker audio, **off by default**, to avoid interrupting other answer sounds and card audio.

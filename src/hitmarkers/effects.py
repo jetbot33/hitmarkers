@@ -40,7 +40,7 @@ from aqt.qt import (
 STYLES = {
     1: (240, 64, "#EF3542", 4.0, 1.0),
     2: (140, 60, "#D6A14B", 3.0, 1.05),
-    3: (180, 80, "#FFFFFF", 4.0, 1.13),
+    3: (180, 80, "#42D66B", 4.0, 1.13),
     4: (280, 104, "#389BFF", 7.0, 1.20),
 }
 
@@ -156,21 +156,31 @@ class ReviewEffect(QWidget):
             painter.fillRect(rect, QBrush(gradient))
 
     def paint_critical(self, painter, t):
-        # Heavy blue impact snaps inward as lighter diagonal segments eject.
-        # Opposing motion is time-based rather than frame-count-dependent.
-        core_scale = _interpolate(t, ((0.0, 1.25), (0.17, 0.86),
-                                      (0.38, 1.0), (1.0, 0.98)))
-        outer_scale = _interpolate(t, ((0.0, 0.90), (0.17, 1.08),
-                                       (0.38, 1.28), (1.0, 1.52)))
-        core_alpha = _interpolate(t, ((0.0, 1.0), (0.38, 1.0), (1.0, 0.0)))
-        outer_alpha = _interpolate(t, ((0.0, 1.0), (0.17, 1.0),
-                                       (0.38, 0.70), (1.0, 0.0)))
+        # Heavy critical hit with a luminous impact, sharp inner recoil,
+        # and rapidly ejecting outer segments that decelerate as they fade.
+        core_scale = _interpolate(t, ((0.0, 1.16), (0.14, 0.92),
+                                      (0.31, 1.0), (0.43, 1.0),
+                                      (1.0, 0.98)))
+        outer_scale = _interpolate(t, ((0.0, 0.99), (0.14, 1.24),
+                                       (0.38, 1.43), (1.0, 1.52)))
+        core_alpha = _interpolate(t, ((0.0, 1.0), (0.43, 1.0), (1.0, 0.0)))
+        outer_alpha = _interpolate(t, ((0.0, 1.0), (0.14, 1.0),
+                                       (0.38, 0.68), (1.0, 0.0)))
+        # Blend the core itself from luminous blue to its normal color.
+        # This ensures the flash is visible, rather than hidden by another stroke.
+        flash = _interpolate(t, ((0.0, 1.0), (0.14, 0.0), (1.0, 0.0)))
+        normal = QColor(self.color)
+        bright = QColor("#8BCBFF")
+        core_color = QColor(
+            round(normal.red() + (bright.red() - normal.red()) * flash),
+            round(normal.green() + (bright.green() - normal.green()) * flash),
+            round(normal.blue() + (bright.blue() - normal.blue()) * flash),
+        )
         painter.translate(self.width() / 2.0, self.height() / 2.0)
-        # At impact the segments nearly touch, then visibly separate.
-        self.paint_diagonals(painter, 0.38, 0.50, outer_scale,
+        self.paint_diagonals(painter, 0.40, 0.52, outer_scale,
                              outer_alpha, _EASY_OUTER_COLOR, 5.0)
-        self.paint_diagonals(painter, 0.10, 0.28, core_scale,
-                             core_alpha, self.color, self.thickness)
+        self.paint_diagonals(painter, 0.10, 0.34, core_scale,
+                             core_alpha, core_color, self.thickness)
 
     def paint_diagonals(self, painter, near, far, scale, opacity, color, width):
         painter.save()
@@ -212,7 +222,7 @@ class ReviewEffect(QWidget):
             (-r, -r, -inner, -inner), (r, -r, inner, -inner),
             (-r, r, -inner, inner), (r, r, inner, inner),
         ]
-        # Subtle dark outline keeps white visible on light-mode cards.
+        # Subtle dark outline keeps hitmarkers visible on light-mode cards.
         for x1, y1, x2, y2 in lines:
             width = self.thickness
             for color, line_width in ((QColor(18, 20, 24, 190), width + 1.5),
