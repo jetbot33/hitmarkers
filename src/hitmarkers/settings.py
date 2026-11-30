@@ -42,7 +42,7 @@ from aqt.qt import (
     QSizePolicy, QSlider, QSpinBox, QTabWidget, QTimer, Qt, QVBoxLayout, QWidget,
 )
 
-from .achievements import AchievementEffect, DURATIONS
+from .achievements import AchievementEffect, DURATIONS, MAX_PENDING
 from .effects import (
     ReviewEffect, _COLOR_KEYS, _COLOR_PRESETS, _hex_color, easy_palette,
     hitmarker_color, hitmarker_size,
@@ -145,7 +145,7 @@ class PreviewStage(QFrame):
         self.settings = settings
         self.hit = None
         self.award = None
-        self.pending = deque()
+        self.pending = deque(maxlen=MAX_PENDING)
         self.static_label = None
         self.static_timer = QTimer(self)
         self.static_timer.setSingleShot(True)
@@ -169,6 +169,10 @@ class PreviewStage(QFrame):
         meaning.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(meaning)
         layout.addStretch(1)
+        self.status = QLabel(" ")
+        self.status.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.status.setWordWrap(True)
+        layout.addWidget(self.status)
         answers = QHBoxLayout()
         self.buttons = {}
         for ease, name in NAMES.items():
@@ -220,19 +224,24 @@ class PreviewStage(QFrame):
 
     def play_hit(self, ease):
         self.clear_hit()
+        self.status.setText(" ")
         settings = dict(self.settings())
         custom = _find_media("images", _RATING_IMAGES[ease])
         if settings["animated_hitmarkers"]:
-            self.hit = ReviewEffect(self, ease, custom, settings, finished=self._hit_finished)
+            self.hit = ReviewEffect(self, ease, custom, settings,
+                                    finished=self._hit_finished, fit_preview=True)
             self.hit.start()
+            self._update_fit_status()
         else:
             # Match feedback.confirm's static image selection, width and hold.
             result = "lapsed" if ease == 1 else "passed"
             image = custom or _find_media("images", result + ".png")
             if not image:
+                self.status.setText("No static artwork found for this rating.")
                 return
             pixmap = QPixmap(image)
             if pixmap.isNull():
+                self.status.setText("Static artwork could not be loaded.")
                 return
             label = QLabel(self)
             label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -250,9 +259,18 @@ class PreviewStage(QFrame):
             label.move((self.width() - label.width()) // 2,
                        (self.height() - label.height()) // 2)
 
+    def _update_fit_status(self):
+        if self.hit is not None:
+            fit = self.hit.preview_fit()
+            self.status.setText(f"Preview scaled to {fit:.0%}; review size unchanged."
+                                if fit < 1 else " ")
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self._position_static()
+        if self.hit is not None:
+            self.hit.setGeometry(self.rect())
+            self._update_fit_status()
 
     def play_award(self, kind):
         if kind not in DURATIONS:
@@ -275,9 +293,7 @@ class PreviewStage(QFrame):
         self.pending.clear()
         if self.award is not None:
             effect, self.award = self.award, None
-            effect.timer.stop()
-            effect.hide()
-            effect.deleteLater()
+            effect.stop()
 
 
 class SettingsDialog(QDialog):
