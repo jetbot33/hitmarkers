@@ -55,7 +55,7 @@ OUTER_RADIUS, INNER_RADIUS = 46, 39
 # the actual sloping-edge clearance instead of centering the bounding box.
 PROMOTED_GEOMETRY = (29, 14, 1, 19, 2)
 PRESTIGE_GEOMETRY = (20, 9, 1, 12.5, 3)
-PRESTIGE_CENTER_Y = -5.0  # Equal top/bottom outline clearance (~8.6 logical px).
+PRESTIGE_CENTER_Y = -4.0  # Slight downward optical adjustment from the equal-clearance position.
 
 
 def _curve(t, frames):
