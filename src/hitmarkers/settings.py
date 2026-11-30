@@ -151,7 +151,7 @@ class PreviewStage(QFrame):
         self.static_timer.setSingleShot(True)
         self.static_timer.timeout.connect(self.clear_hit)
         self.setObjectName("hitmarkersPreview")
-        self.setMinimumSize(420, 340)
+        self.setMinimumSize(420, 250)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
@@ -173,38 +173,20 @@ class PreviewStage(QFrame):
         self.status.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
-        answers = QHBoxLayout()
-        self.buttons = {}
-        for ease, name in NAMES.items():
-            button = QPushButton(name)
-            button.setAutoDefault(False)
-            button.clicked.connect(lambda _checked=False, n=ease: self.play_hit(n))
-            answers.addWidget(button)
-            self.buttons[ease] = button
-        layout.addLayout(answers)
         self.dark = True
         self.set_dark(True)
 
     def set_dark(self, dark):
         self.dark = dark
-        bg, ink, border, button = (
-            ("#191B20", "#E7E9ED", "#454953", "#2D3038") if dark else
-            ("#FAFAFC", "#272931", "#C5C9D0", "#ECEEF2")
+        bg, ink, border = (
+            ("#191B20", "#E7E9ED", "#454953") if dark else
+            ("#FAFAFC", "#272931", "#C5C9D0")
         )
         self.setStyleSheet(
             "QFrame#hitmarkersPreview { background: " + bg + "; border: 1px solid " +
             border + "; border-radius: 8px; }"
             "QFrame#hitmarkersPreview QLabel { color: " + ink + "; background: transparent; }"
-            "QFrame#hitmarkersPreview QPushButton { color: " + ink + "; background: " +
-            button + "; border: 1px solid " + border + "; border-radius: 5px; padding: 7px 3px; }"
-            "QFrame#hitmarkersPreview QPushButton:pressed { border-color: #808080; }"
         )
-        self.update_colors()
-
-    def update_colors(self):
-        for ease, button in self.buttons.items():
-            button.setStyleSheet("QPushButton { border-bottom: 2px solid " +
-                                 hitmarker_color(ease, self.settings()) + "; }")
 
     def clear_hit(self):
         self.static_timer.stop()
@@ -301,7 +283,7 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Hitmarkers Settings")
         self.setMinimumSize(840, 540)
-        self.resize(960, 620)
+        self.resize(960, 650)
         self.original_config = dict(parent.addonManager.getConfig(__name__) or {})
         self.initial = normalized_settings(self.original_config)
         self.restored_defaults = False
@@ -334,6 +316,7 @@ class SettingsDialog(QDialog):
         content.addWidget(self.tabs, 0)
 
         right = QVBoxLayout()
+        right.setSpacing(8)
         content.addLayout(right, 1)
         preview_header = QHBoxLayout()
         preview_header.addWidget(QLabel("Live preview"))
@@ -345,8 +328,19 @@ class SettingsDialog(QDialog):
         right.addLayout(preview_header)
         self.stage = PreviewStage(lambda: self.values)
         right.addWidget(self.stage, 1)
-        for button in self.stage.buttons.values():
-            button.clicked.connect(lambda _checked=False: self.replay.stop())
+        right.addWidget(QLabel("Preview hitmarkers"))
+        hits = QHBoxLayout()
+        self.hit_buttons = {}
+        for ease, name in NAMES.items():
+            button = QPushButton(name)
+            button.setAutoDefault(False)
+            button.setAccessibleName("Preview " + name + " hitmarker")
+            button.setToolTip("Play the " + name + " hitmarker in the preview above")
+            button.clicked.connect(lambda _checked=False, n=ease: self._preview_hit(n))
+            hits.addWidget(button)
+            self.hit_buttons[ease] = button
+        right.addLayout(hits)
+        right.addSpacing(4)
         right.addWidget(QLabel("Preview achievements"))
         awards = QHBoxLayout()
         for kind, text in (("promoted", "Promoted"), ("prestige", "Prestige")):
@@ -355,8 +349,8 @@ class SettingsDialog(QDialog):
             button.clicked.connect(lambda _checked=False, k=kind: self.stage.play_award(k))
             awards.addWidget(button)
         right.addLayout(awards)
-        right.addWidget(_note("Previews use the actual graphics and your unsaved settings. "
-                              "They are silent and never change cards or statistics. "
+        right.addWidget(_note("Click any preview button to play its effect above. "
+                              "Previews use unsaved settings, are silent, and never change cards or statistics. "
                               "Awards can be previewed even when disabled for reviews."))
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel |
@@ -463,6 +457,10 @@ class SettingsDialog(QDialog):
         layout.addStretch()
         return page
 
+    def _preview_hit(self, ease):
+        self.replay.stop()
+        self.stage.play_hit(ease)
+
     def _change(self, key, value, ease=None):
         self.values[key] = value
         self._sync()
@@ -487,7 +485,9 @@ class SettingsDialog(QDialog):
             control.sync(self.values[_COLOR_KEYS[ease]], hitmarker_color(ease, self.values))
         outer, _flash = easy_palette(hitmarker_color(4, self.values), self.values)
         self.outer_color.sync(self.values["easy_outer_color"], outer)
-        self.stage.update_colors()
+        for ease, button in self.hit_buttons.items():
+            button.setStyleSheet("QPushButton { border-bottom: 2px solid " +
+                                 hitmarker_color(ease, self.values) + "; }")
 
     def _toggle_theme(self):
         self.stage.set_dark(not self.stage.dark)
