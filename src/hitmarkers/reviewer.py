@@ -108,7 +108,8 @@ def on_answer_card(reviewer: Reviewer, card: Card, ease: int):
     if mastered and settings.get("show_prestige", True):
         show_achievement(mw, "prestige")
     elif learned and settings.get("show_promoted", True):
-        show_achievement(mw, "promoted")
+        kind = "recovered" if before[1] == CARD_TYPE_RELEARNING else "promoted"
+        show_achievement(mw, kind)
 
 
 def on_state_change(new_state, old_state):
