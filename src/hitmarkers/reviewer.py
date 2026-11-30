@@ -34,7 +34,8 @@ from typing import Optional
 
 from anki.cards import Card
 from anki.consts import (
-    CARD_TYPE_NEW, CARD_TYPE_LRN, CARD_TYPE_REV, QUEUE_TYPE_PREVIEW,
+    CARD_TYPE_NEW, CARD_TYPE_LRN, CARD_TYPE_REV, CARD_TYPE_RELEARNING,
+    QUEUE_TYPE_PREVIEW,
 )
 from aqt import mw
 from aqt.gui_hooks import (
@@ -67,7 +68,7 @@ def milestone_flags(old_type, old_interval, new_type, new_interval):
     """Detect scheduling transitions, not answer button labels."""
     if new_type != CARD_TYPE_REV:
         return False, False
-    learned = old_type in (CARD_TYPE_NEW, CARD_TYPE_LRN)
+    learned = old_type in (CARD_TYPE_NEW, CARD_TYPE_LRN, CARD_TYPE_RELEARNING)
     mastered = old_interval < 21 <= new_interval
     return learned, mastered
 
