@@ -285,8 +285,9 @@ class AchievementEffect(QWidget):
             p.setBrush(QBrush(g))
             p.drawEllipse(QPointF(0, 0), radius, radius)
 
-        if prestige and 375 <= t < 820:
-            u = (t - 375) / 445
+        # Both rings finish assembling at 410 ms; the burst confirms that lock.
+        if prestige and 410 <= t < 855:
+            u = (t - 410) / 445
             radius = 46 + 32 * _ease(u)
             p.setOpacity(alpha * _curve(u, ((0, 0.9), (0.25, 0.55), (1, 0))))
             _stroke(p, _hex(radius), QBrush(QColor("#F5D58F")), 1.5)
