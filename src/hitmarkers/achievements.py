@@ -40,8 +40,13 @@ from aqt.qt import (
     QTimer, QWidget,
 )
 
-DURATIONS = {"promoted": 3500, "prestige": 4500}
-EXIT_DURATIONS = {"promoted": 400, "prestige": 450}
+DURATIONS = {"promoted": 3500, "recovered": 3500, "prestige": 4500}
+EXIT_DURATIONS = {"promoted": 400, "recovered": 400, "prestige": 450}
+AWARD_TEXT = {
+    "promoted": ("PROMOTED", "CARD LEARNED"),
+    "recovered": ("RECOVERED", "CARD RELEARNED"),
+    "prestige": ("PRESTIGE", "CARD MASTERED"),
+}
 MAX_PENDING = 4
 _active = None
 _pending = deque(maxlen=MAX_PENDING)
@@ -255,9 +260,10 @@ class AchievementEffect(QWidget):
         p.save()
         p.translate(8 * (1 - text_ease), 0)
         p.setOpacity(alpha * text_ease)
+        heading, subtitle = AWARD_TEXT[self.kind]
         for text, size, spacing, y, color in (
-            ("PRESTIGE" if self.prestige else "PROMOTED", 23, 1.0, 44, "#F7D998"),
-            ("CARD MASTERED" if self.prestige else "CARD LEARNED", 11, 1.2, 65, "#D3BE96"),
+            (heading, 23, 1.0, 44, "#F7D998"),
+            (subtitle, 11, 1.2, 65, "#D3BE96"),
         ):
             font = QFont()
             font.setPixelSize(size)
