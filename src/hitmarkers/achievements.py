@@ -29,20 +29,31 @@
 #
 # Any modifications to this file must keep this entire header intact.
 
-"""Independent animated progression notifications for the unofficial fork."""
+"""Independent, procedural forged-gold progression notifications."""
 
 from collections import deque
-from math import cos, sin, pi
+from math import cos, sin, pi, sqrt
 
 from aqt.qt import (
-    QBrush, QColor, QElapsedTimer, QFont, QLinearGradient, QPainter,
-    QPainterPath, QPen, QPointF, QRadialGradient, QRectF, Qt, QTimer, QWidget,
+    QBrush, QColor, QElapsedTimer, QFont, QFontMetricsF, QLinearGradient,
+    QPainter, QPainterPath, QPen, QPointF, QRadialGradient, QRectF, Qt,
+    QTimer, QWidget,
 )
 
-
 DURATIONS = {"promoted": 1200, "prestige": 1600}
+MAX_PENDING = 4
 _active = None
-_pending = deque()
+_pending = deque(maxlen=MAX_PENDING)
+
+# The bounding box includes the entire burst and slide, not just the panel.
+HUD_WIDTH, HUD_HEIGHT = 400, 196
+PANEL_X, PANEL_Y = 32, 42
+OUTER_RADIUS, INNER_RADIUS = 46, 39
+# (half-width, half-height, shoulder y, vertical pitch, count).
+# Both polygons have symmetric vertical bounds, so the complete stack is
+# centered by construction. The optical correction is deliberately zero.
+PROMOTED_GEOMETRY = (29, 14, 1, 19, 2)
+PRESTIGE_GEOMETRY = (20, 9, 1, 12.5, 3)
 
 
 def _curve(t, frames):
@@ -50,6 +61,14 @@ def _curve(t, frames):
         if t <= b:
             return x + (y - x) * max(0.0, (t - a) / (b - a))
     return frames[-1][1]
+
+
+def _unit(x):
+    return max(0.0, min(1.0, x))
+
+
+def _ease(x):
+    return 1 - (1 - _unit(x)) ** 3
 
 
 def _path(points):
@@ -61,30 +80,81 @@ def _path(points):
     return p
 
 
+def _vertices(radius):
+    return [(radius * sin(i * pi / 3), -radius * cos(i * pi / 3))
+            for i in range(6)]
+
+
 def _hex(radius):
-    return _path([(radius * sin(i * pi / 3), -radius * cos(i * pi / 3))
-                  for i in range(6)])
+    return _path(_vertices(radius))
 
 
-def _gold(prestige):
-    g = QLinearGradient(-22, -34, 25, 35)
-    for pos, color in ((0.0, "#FFF3C8"), (0.22, "#E7BF6A"),
-                       (0.43, "#A87C36"), (0.65, "#F4D58B"),
-                       (1.0, "#B0873F")):
+def _chevron_points(geometry, y):
+    w, h, shoulder, _, _ = geometry
+    thickness = h - shoulder
+    return [(-w, y + shoulder), (0, y - h), (w, y + shoulder),
+            (w, y + h), (0, y - h + thickness), (-w, y + h)]
+
+
+def _stack_centers(geometry):
+    pitch, count = geometry[3:]
+    return [(count - 1 - 2 * i) * pitch / 2 for i in range(count)]
+
+
+def _gold(prestige, y0=-45, y1=45):
+    g = QLinearGradient(-24, y0, 23, y1)
+    stops = (
+        (0.0, "#FFF2C9"), (0.19, "#EBC26F"), (0.42, "#AB7626"),
+        (0.58, "#F7D891"), (0.78, "#C99A43"), (1.0, "#80591D"),
+    )
+    for pos, color in stops:
         g.setColorAt(pos, QColor(color))
     if not prestige:
-        g.setColorAt(0.0, QColor("#EED6A0"))
+        g.setColorAt(0.0, QColor("#F3DCAB"))
     return QBrush(g)
 
 
 def _stroke(p, path, brush, width):
     p.setBrush(Qt.BrushStyle.NoBrush)
-    p.setPen(QPen(brush, width))
+    pen = QPen(brush, width)
+    pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
+    pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+    p.setPen(pen)
     p.drawPath(path)
 
 
+def _frame(p, radius, width, t, start, alpha, brush):
+    """Six separate metal segments travel inward and lock into a closed ring."""
+    settle = start + 155
+    if t >= settle:
+        p.setOpacity(alpha)
+        _stroke(p, _hex(radius), brush, width)
+        return
+    vertices = _vertices(radius)
+    pen = QPen(brush, width)
+    pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+    p.setPen(pen)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    for i, a in enumerate(vertices):
+        b = vertices[(i + 1) % 6]
+        u = _unit((t - start - (i % 3) * 15) / 125)
+        if not u:
+            continue
+        mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        length = sqrt(mx * mx + my * my)
+        offset = _curve(u, ((0, 15), (0.77, -0.8), (1, 0)))
+        # Shrink the segment while it travels; its endpoints meet at lock.
+        span = 0.62 + 0.38 * _ease(u)
+        dx, dy = mx / length * offset, my / length * offset
+        p.setOpacity(alpha * _ease(u))
+        p.drawLine(QPointF(mx + (a[0] - mx) * span + dx,
+                           my + (a[1] - my) * span + dy),
+                   QPointF(mx + (b[0] - mx) * span + dx,
+                           my + (b[1] - my) * span + dy))
+
+
 class AchievementEffect(QWidget):
-    """A mouse-transparent top-right HUD with an independent lifetime."""
+    """Mouse-transparent HUD; each instance owns its timer and completion."""
 
     def __init__(self, parent, kind, finished):
         super().__init__(parent)
@@ -92,6 +162,7 @@ class AchievementEffect(QWidget):
         self.prestige = kind == "prestige"
         self.duration = DURATIONS[kind]
         self.finished = finished
+        self.hud_scale = 1.0
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAutoFillBackground(False)
@@ -105,12 +176,11 @@ class AchievementEffect(QWidget):
         parent = self.parentWidget()
         if parent is None:
             return
-        # Logical-pixel dimensions: enough room for the burst outside the badge.
-        scale = min(1.0, max(0.25, (parent.width() - 32) / 350.0),
-                    max(0.25, (parent.height() - 32) / 200.0))
-        w, h = round(350 * scale), round(160 * scale)
-        top = min(64, max(8, parent.height() - h - 8))
-        self.setGeometry(max(0, parent.width() - w - 16), top, w, h)
+        scale = max(0.01, min(1.0, (parent.width() - 16) / HUD_WIDTH,
+                              (parent.height() - 16) / HUD_HEIGHT))
+        w, h = round(HUD_WIDTH * scale), round(HUD_HEIGHT * scale)
+        top = min(48, max(0, parent.height() - h - 8))
+        self.setGeometry(max(0, parent.width() - w - 8), top, w, h)
         self.hud_scale = scale
 
     def start(self):
@@ -121,12 +191,15 @@ class AchievementEffect(QWidget):
         self.update()
         self.timer.start()
 
+    def stop(self):
+        self.timer.stop()
+        self.hide()
+        self.deleteLater()
+
     def tick(self):
         if self.clock.elapsed() >= self.duration or self.parentWidget() is None:
-            self.timer.stop()
-            self.hide()
+            self.stop()
             self.finished(self)
-            self.deleteLater()
             return
         self.position()
         self.raise_()
@@ -137,143 +210,153 @@ class AchievementEffect(QWidget):
             return
         t = min(self.duration, self.clock.elapsed())
         d = self.duration
-        alpha = _curve(t, ((0, 0), (100, 1), (d - 220, 1), (d, 0)))
-        offset = _curve(t, ((0, 48), (100, -5), (180, 0),
-                            (d - 220, 0), (d, 17)))
+        alpha = _curve(t, ((0, 0), (70, 1), (d - 200, 1), (d, 0)))
+        offset = _curve(t, ((0, 38), (85, -5), (160, 0),
+                            (d - 200, 0), (d, 12)))
         p = QPainter(self)
         try:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
             p.scale(self.hud_scale, self.hud_scale)
-            p.translate(20 + offset, 26)
+            p.translate(PANEL_X + offset, PANEL_Y)
             self.paint_panel(p, t, alpha)
         finally:
             p.end()
 
     def paint_panel(self, p, t, alpha):
-        # Angular, translucent backing keeps typography readable in light/dark mode.
         p.setOpacity(alpha)
-        panel = _path([(22, 0), (310, 0), (310, 100), (0, 100), (0, 22)])
-        bg = QLinearGradient(0, 0, 310, 0)
-        bg.setColorAt(0, QColor(36, 35, 31, 150))
-        bg.setColorAt(0.55, QColor(21, 23, 25, 239))
-        bg.setColorAt(1, QColor(17, 19, 21, 247))
+        panel = _path([(20, 0), (304, 0), (318, 14), (318, 86),
+                       (304, 100), (0, 100), (0, 20)])
+        bg = QLinearGradient(0, 0, 318, 0)
+        bg.setColorAt(0, QColor(39, 36, 29, 211))
+        bg.setColorAt(0.45, QColor(24, 26, 29, 240))
+        bg.setColorAt(1, QColor(15, 17, 20, 247))
         p.fillPath(panel, QBrush(bg))
-        edge = QLinearGradient(0, 0, 310, 0)
-        edge.setColorAt(0, QColor(213, 173, 87, 0))
-        edge.setColorAt(0.65, QColor(213, 173, 87, 115))
+        edge = QLinearGradient(0, 0, 318, 100)
+        edge.setColorAt(0, QColor(160, 133, 82, 95))
+        edge.setColorAt(0.55, QColor(190, 155, 89, 155))
         edge.setColorAt(1, QColor("#F5D58F"))
         _stroke(p, panel, QBrush(edge), 1.0)
-        p.fillRect(QRectF(307, 11, 3, 78), QColor("#D5AD57"))
+        width = 3 if self.prestige else 2
+        p.fillRect(QRectF(313, 19, width, 62), QColor("#D5AD57"))
 
         p.save()
         p.translate(63, 50)
         self.paint_insignia(p, t, alpha)
         p.restore()
 
-        text_t = max(0.0, min(1.0, (t - 65) / 155))
-        text_ease = 1 - (1 - text_t) ** 3
+        text_ease = _ease((t - 60) / 130)
         p.save()
-        p.translate(12 * (1 - text_ease), 0)
+        p.translate(8 * (1 - text_ease), 0)
         p.setOpacity(alpha * text_ease)
-        title = QFont()
-        title.setPixelSize(22)
-        title.setBold(True)
-        title.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.1)
-        p.setFont(title)
-        p.setPen(QColor("#F5D58F"))
-        p.drawText(QPointF(123, 44), "PRESTIGE" if self.prestige else "PROMOTED")
-        sub = QFont()
-        sub.setPixelSize(11)
-        sub.setBold(True)
-        sub.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.3)
-        p.setFont(sub)
-        p.setPen(QColor("#C4B18B"))
-        p.drawText(QPointF(124, 65), "CARD MASTERED" if self.prestige else "CARD LEARNED")
-        p.setPen(QPen(QBrush(edge), 1.0))
-        p.drawLine(QPointF(124, 77), QPointF(292, 77))
+        for text, size, spacing, y, color in (
+            ("PRESTIGE" if self.prestige else "PROMOTED", 23, 1.0, 44, "#F7D998"),
+            ("CARD MASTERED" if self.prestige else "CARD LEARNED", 11, 1.2, 65, "#D3BE96"),
+        ):
+            font = QFont()
+            font.setPixelSize(size)
+            font.setBold(True)
+            font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, spacing)
+            # Account for platform font substitution without clipping text.
+            while QFontMetricsF(font).horizontalAdvance(text) > 174 and size > 8:
+                size -= 1
+                font.setPixelSize(size)
+            p.setFont(font)
+            p.setPen(QColor(color))
+            p.drawText(QPointF(123, y), text)
+        p.setPen(QPen(QBrush(edge), 0.8))
+        p.drawLine(QPointF(123, 77), QPointF(123 + 171 * _ease((t - 170) / 170), 77))
         p.restore()
 
     def paint_insignia(self, p, t, alpha):
-        glow_end = 500 if self.prestige else 310
-        glow = _curve(t, ((0, 0), (glow_end * 0.2, 1 if self.prestige else 0.7),
-                          (glow_end, 0)))
+        prestige = self.prestige
+        geometry = PRESTIGE_GEOMETRY if prestige else PROMOTED_GEOMETRY
+        glow_end = 560 if prestige else 300
+        glow = _curve(t, ((0, 0), (85, 0.8 if prestige else 0.55), (glow_end, 0)))
         if glow > 0:
             p.setOpacity(alpha * glow)
-            radius = _curve(t, ((0, 40), (100, 55), (glow_end, 76)))
+            radius = _curve(t, ((0, 38), (100, 57), (glow_end, 78)))
             g = QRadialGradient(0, 0, radius)
-            g.setColorAt(0, QColor(255, 226, 162, 145))
+            g.setColorAt(0, QColor(255, 223, 153, 132))
             g.setColorAt(1, QColor(213, 173, 87, 0))
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QBrush(g))
             p.drawEllipse(QPointF(0, 0), radius, radius)
 
-        if self.prestige and 100 <= t <= 520:
-            u = t - 100
-            burst_scale = _curve(u, ((0, 0.78), (118, 1.18), (420, 1.58)))
-            burst_alpha = _curve(u, ((0, 0.95), (118, 0.60), (420, 0)))
-            p.save()
-            p.setOpacity(alpha * burst_alpha)
-            p.scale(burst_scale, burst_scale)
-            brush = QBrush(QColor("#F5D58F"))
-            _stroke(p, _hex(44), brush, 1.5)
-            p.setPen(QPen(brush, 1.6))
+        if prestige and 375 <= t < 820:
+            u = (t - 375) / 445
+            radius = 46 + 32 * _ease(u)
+            p.setOpacity(alpha * _curve(u, ((0, 0.9), (0.25, 0.55), (1, 0))))
+            _stroke(p, _hex(radius), QBrush(QColor("#F5D58F")), 1.5)
+            p.setPen(QPen(QColor("#E8BD68"), 1.2))
             for i in range(6):
                 a = i * pi / 3
-                p.drawLine(QPointF(49 * sin(a), -49 * cos(a)),
-                           QPointF(57 * sin(a), -57 * cos(a)))
-            p.restore()
+                p.drawLine(QPointF((radius + 2) * sin(a), -(radius + 2) * cos(a)),
+                           QPointF((radius + 5) * sin(a), -(radius + 5) * cos(a)))
 
-        badge_scale = _curve(t, ((0, 1.55), (73, 0.93), (139, 1.045), (220, 1)))
         p.save()
-        p.scale(badge_scale, badge_scale)
-        gold = _gold(self.prestige)
-        if self.prestige:
-            h = max(0, t - 30)
-            hex_alpha = _curve(h, ((0, 0), (136, 1), (210, 1)))
-            hex_scale = _curve(h, ((0, 1.45), (136, 0.96), (210, 1)))
-            p.save()
-            p.setOpacity(alpha * hex_alpha)
-            p.scale(hex_scale, hex_scale)
-            p.fillPath(_hex(40), QColor(196, 154, 82, 14))
-            _stroke(p, _hex(40), gold, 3.2)
-            _stroke(p, _hex(35), QBrush(QColor(213, 173, 87, 105)), 0.8)
-            p.restore()
+        punch = _curve(t, ((0, 1.18), (72, 1.12), (125, 0.95),
+                           (190, 1.035), (240, 1)))
+        p.scale(punch, punch)
+        if prestige:
+            # The chevrons finish their rise before the frame locks.
+            p.setOpacity(alpha * _ease((t - 225) / 130) * 0.9)
+            p.fillPath(_hex(OUTER_RADIUS), QColor(26, 23, 17))
+            p.setOpacity(alpha)
+            # The fill is painted behind the chevrons; the rings never overlap them.
+            _frame(p, OUTER_RADIUS, 3.6, t, 235, alpha, _gold(True))
+            _frame(p, INNER_RADIUS, 1.1, t, 255, alpha,
+                   QBrush(QColor("#DBB56A")))
 
-        # The full chevron stack is centered at (0, 0) in the hexagon.
-        p.save()
-        chevron_scale = 0.84 if self.prestige else 1.02
-        p.scale(chevron_scale, chevron_scale)
         combined = QPainterPath()
-        for i, y in enumerate((18, 0, -18)):
-            u = max(0, t - (15 + i * 30))
-            opacity = min(1.0, u / 66.0)
-            rise = _curve(u, ((0, 9), (66, -2), (110, 0)))
-            y += rise
-            chevron = _path([(-25, y + 4), (0, y - 13), (25, y + 4),
-                             (25, y + 13), (0, y - 4), (-25, y + 13)])
-            if opacity <= 0:
+        for i, center in enumerate(_stack_centers(geometry)):
+            u = _unit((t - (25 + i * 44)) / 100)
+            if u <= 0:
                 continue
-            p.setOpacity(alpha * opacity)
-            p.fillPath(chevron, gold)
-            _stroke(p, chevron, QBrush(QColor("#EAC675")), 0.5)
+            rise = _curve(u, ((0, 14), (0.65, -2.2), (1, 0)))
+            y = center + rise
+            w, h, shoulder = geometry[:3]
+            thickness = h - shoulder
+            points = _chevron_points(geometry, y)
+            chevron = _path(points)
+            p.setOpacity(alpha * _ease(u))
+            p.fillPath(_path([(x, yy + 1.1) for x, yy in points]), QColor("#503515"))
+            p.fillPath(chevron, _gold(prestige, y - h, y + h))
+            _stroke(p, chevron, QBrush(QColor("#EBCB8A")), 0.65)
+            bevel = min(2.3, thickness * 0.25)
+            p.fillPath(_path([points[0], points[1], points[2],
+                              (w - bevel, y + shoulder + bevel),
+                              (0, y - h + bevel), (-w + bevel, y + shoulder + bevel)]),
+                       QColor("#FFEBC0"))
+            p.fillPath(_path([points[3], points[4], points[5],
+                              (-w + bevel, y + h - bevel),
+                              (0, y - h + thickness - bevel), (w - bevel, y + h - bevel)]),
+                       QColor(105, 65, 17, 195))
             combined.addPath(chevron)
 
-        shine_start, shine_length = (180, 350) if self.prestige else (125, 240)
+        shine_start, shine_length = (420, 340) if prestige else (170, 260)
         if shine_start <= t <= shine_start + shine_length:
             u = (t - shine_start) / shine_length
             p.save()
             p.setOpacity(alpha * _curve(u, ((0, 0), (0.35, 0.85), (1, 0))))
             p.setClipPath(combined)
             x = -65 + 130 * u
-            shine = QLinearGradient(x - 14, -40, x + 14, 40)
+            shine = QLinearGradient(x - 12, -40, x + 12, 40)
             shine.setColorAt(0, QColor(255, 249, 223, 0))
             shine.setColorAt(0.5, QColor(255, 249, 223, 230))
             shine.setColorAt(1, QColor(255, 249, 223, 0))
             p.fillRect(QRectF(-65, -65, 130, 130), QBrush(shine))
             p.restore()
         p.restore()
-        p.restore()
+
+
+def clear_achievements():
+    """Cancel reviewer awards and discard stale queued notifications."""
+    global _active
+    _pending.clear()
+    if _active is not None:
+        widget, _active = _active, None
+        widget.stop()
 
 
 def _finished(widget):
@@ -287,7 +370,7 @@ def _finished(widget):
 
 
 def show_achievement(parent, kind):
-    """Queue consecutive achievements; regular hitmarkers never cancel them."""
+    """Queue awards independently of ordinary hitmarkers, with bounded backlog."""
     global _active
     if parent is None or kind not in DURATIONS:
         return
