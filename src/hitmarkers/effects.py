@@ -130,10 +130,12 @@ def close_effect():
 
 
 class ReviewEffect(QWidget):
-    def __init__(self, parent, ease, custom_image=None, settings=None, finished=None):
+    def __init__(self, parent, ease, custom_image=None, settings=None, finished=None,
+                 fit_preview=False):
         super().__init__(parent)
         self.ease = ease
         self.finished = finished
+        self.fit_preview = fit_preview
         self.duration, self.size, self.color, self.thickness, self.peak = STYLES[ease]
         self.size = hitmarker_size(ease, settings)
         self.global_scale = hitmarker_scale(settings)
@@ -176,6 +178,20 @@ class ReviewEffect(QWidget):
         self.raise_()
         self.update()
 
+    def preview_fit(self):
+        """Fit large effects inside the mock reviewer, without altering saved size."""
+        if not self.fit_preview or (self.ease == 1 and self.pixmap.isNull()):
+            return 1.0
+        if not self.pixmap.isNull():
+            half_w = self.size * self.peak / 2
+            half_h = half_w * self.pixmap.height() / self.pixmap.width()
+        elif self.ease == 4:
+            half_w = half_h = (self.size * 0.52 + 5) * 1.52
+        else:
+            half_w = half_h = (self.size * 0.43 + self.thickness + 2) * self.peak
+        return min(1.0, max(1, self.width() - 12) / (2 * half_w * self.global_scale),
+                   max(1, self.height() - 12) / (2 * half_h * self.global_scale))
+
     def paintEvent(self, event):
         if not self.clock.isValid():
             return
@@ -184,6 +200,12 @@ class ReviewEffect(QWidget):
         try:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            fit = self.preview_fit()
+            if fit < 1.0:
+                cx, cy = self.width() / 2, self.height() / 2
+                painter.translate(cx, cy)
+                painter.scale(fit, fit)
+                painter.translate(-cx, -cy)
             if self.ease == 1 and self.pixmap.isNull():
                 self.paint_damage(painter, t)
             elif self.ease == 4 and self.pixmap.isNull():
