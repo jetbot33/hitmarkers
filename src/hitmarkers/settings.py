@@ -447,7 +447,7 @@ class SettingsDialog(QDialog):
         page = QWidget()
         layout = QVBoxLayout(page)
         self._checkbox("show_promoted", "Promoted — CARD LEARNED",
-                       f"A new or learning card enters review. Duration: {DURATIONS['promoted']/1000:g} seconds.", layout)
+                       f"A new, learning or relearning card enters review. Duration: {DURATIONS['promoted']/1000:g} seconds.", layout)
         layout.addSpacing(14)
         self._checkbox("show_prestige", "Prestige — CARD MASTERED",
                        "A review interval crosses the 21-day maturity threshold. "
