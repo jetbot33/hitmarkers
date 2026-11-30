@@ -40,7 +40,8 @@ from aqt.qt import (
     QTimer, QWidget,
 )
 
-DURATIONS = {"promoted": 1200, "prestige": 1600}
+DURATIONS = {"promoted": 3500, "prestige": 4500}
+EXIT_DURATIONS = {"promoted": 400, "prestige": 450}
 MAX_PENDING = 4
 _active = None
 _pending = deque(maxlen=MAX_PENDING)
@@ -212,9 +213,12 @@ class AchievementEffect(QWidget):
             return
         t = min(self.duration, self.clock.elapsed())
         d = self.duration
-        alpha = _curve(t, ((0, 0), (70, 1), (d - 200, 1), (d, 0)))
+        # Keep impact and assembly at their original speed. Extend the
+        # fully visible confirmation hold and give the exit a gentle fade.
+        exit_start = d - EXIT_DURATIONS[self.kind]
+        alpha = _curve(t, ((0, 0), (70, 1), (exit_start, 1), (d, 0)))
         offset = _curve(t, ((0, 38), (85, -5), (160, 0),
-                            (d - 200, 0), (d, 12)))
+                            (exit_start, 0), (d, 12)))
         p = QPainter(self)
         try:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
