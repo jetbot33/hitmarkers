@@ -341,11 +341,17 @@ class AchievementEffect(QWidget):
                        QColor(105, 65, 17, 195))
             combined.addPath(chevron)
 
-        shine_start, shine_length = (420, 340) if prestige else (170, 260)
-        if shine_start <= t <= shine_start + shine_length:
+        # One celebratory sweep for each rank. Prestige earns a second,
+        # softer reflection during its hold; neither badge loops or pulses.
+        shine_passes = ((420, 340, 0.85), (1800, 550, 0.32)) if prestige else (
+            (170, 260, 0.85),
+        )
+        for shine_start, shine_length, peak in shine_passes:
+            if not shine_start <= t <= shine_start + shine_length:
+                continue
             u = (t - shine_start) / shine_length
             p.save()
-            p.setOpacity(alpha * _curve(u, ((0, 0), (0.35, 0.85), (1, 0))))
+            p.setOpacity(alpha * _curve(u, ((0, 0), (0.35, peak), (1, 0))))
             p.setClipPath(combined)
             x = -65 + 130 * u
             shine = QLinearGradient(x - 12, -40, x + 12, 40)
