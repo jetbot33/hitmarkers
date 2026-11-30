@@ -50,10 +50,12 @@ HUD_WIDTH, HUD_HEIGHT = 400, 196
 PANEL_X, PANEL_Y = 32, 42
 OUTER_RADIUS, INNER_RADIUS = 46, 39
 # (half-width, half-height, shoulder y, vertical pitch, count).
-# Both polygons have symmetric vertical bounds, so the complete stack is
-# centered by construction. The optical correction is deliberately zero.
+# The polygons have symmetric vertical bounds, but a point-up hexagon does
+# not provide equal clearance to the top and bottom chevron wings. Balance
+# the actual sloping-edge clearance instead of centering the bounding box.
 PROMOTED_GEOMETRY = (29, 14, 1, 19, 2)
 PRESTIGE_GEOMETRY = (20, 9, 1, 12.5, 3)
+PRESTIGE_CENTER_Y = -5.0  # Equal top/bottom outline clearance (~8.6 logical px).
 
 
 def _curve(t, frames):
@@ -314,7 +316,7 @@ class AchievementEffect(QWidget):
             if u <= 0:
                 continue
             rise = _curve(u, ((0, 14), (0.65, -2.2), (1, 0)))
-            y = center + rise
+            y = center + rise + (PRESTIGE_CENTER_Y if prestige else 0.0)
             w, h, shoulder = geometry[:3]
             thickness = h - shoulder
             points = _chevron_points(geometry, y)
