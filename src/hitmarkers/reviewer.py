@@ -37,12 +37,14 @@ from anki.consts import (
     CARD_TYPE_NEW, CARD_TYPE_LRN, CARD_TYPE_REV, QUEUE_TYPE_PREVIEW,
 )
 from aqt import mw
-from aqt.gui_hooks import reviewer_did_answer_card, reviewer_will_answer_card
+from aqt.gui_hooks import (
+    reviewer_did_answer_card, reviewer_will_answer_card, state_will_change,
+)
 from aqt.reviewer import Reviewer
 
 from .consts import PACKAGE_PATH, USER_FILES_PATH
-from .feedback import confirm
-from .achievements import show_achievement
+from .feedback import confirm, close_confirm
+from .achievements import show_achievement, clear_achievements
 
 _DEFAULT_MEDIA_SET = "hitmarkers"
 _DEFAULT_DURATION = 200
@@ -108,6 +110,15 @@ def on_answer_card(reviewer: Reviewer, card: Card, ease: int):
         show_achievement(mw, "promoted")
 
 
+def on_state_change(new_state, old_state):
+    global _before_answer
+    if old_state == "review" and new_state != "review":
+        _before_answer = None
+        close_confirm()
+        clear_achievements()
+
+
 def hook_into_reviewer():
     reviewer_will_answer_card.append(before_answer_card)
     reviewer_did_answer_card.append(on_answer_card)
+    state_will_change.append(on_state_change)
