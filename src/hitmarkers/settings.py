@@ -43,6 +43,8 @@ from aqt.qt import (
 )
 
 from .achievements import AchievementEffect, DURATIONS, MAX_PENDING
+from .medals import MedalEffect
+from .streaks import MEDALS
 from .effects import (
     ReviewEffect, _COLOR_KEYS, _COLOR_PRESETS, _hex_color, easy_palette,
     hitmarker_color, hitmarker_size,
@@ -145,6 +147,7 @@ class PreviewStage(QFrame):
         self.settings = settings
         self.hit = None
         self.award = None
+        self.medal = None
         self.pending = deque(maxlen=MAX_PENDING)
         self.static_label = None
         self.static_timer = QTimer(self)
@@ -270,7 +273,24 @@ class PreviewStage(QFrame):
         if self.pending:
             self.play_award(self.pending.popleft())
 
+    def play_medal(self, n):
+        if n not in MEDALS:
+            return
+        self.clear_medal()
+        self.medal = MedalEffect(self, n, self._medal_finished, lambda: self.award)
+        self.medal.start()
+
+    def _medal_finished(self, effect):
+        if self.medal is effect:
+            self.medal = None
+
+    def clear_medal(self):
+        if self.medal is not None:
+            effect, self.medal = self.medal, None
+            effect.stop()
+
     def clear(self):
+        self.clear_medal()
         self.clear_hit()
         self.pending.clear()
         if self.award is not None:
@@ -312,6 +332,7 @@ class SettingsDialog(QDialog):
         self.tabs.addTab(self._general_tab(), "General")
         self.tabs.addTab(self._appearance_tab(), "Appearance")
         self.tabs.addTab(self._awards_tab(), "Awards")
+        self.tabs.addTab(self._medals_tab(), "Medals")
         self.tabs.setCurrentIndex(1)
         content.addWidget(self.tabs, 0)
 
@@ -442,6 +463,29 @@ class SettingsDialog(QDialog):
                                "Custom PNGs keep their original colors; static images stay 64 px."))
         layout.addStretch()
         return page
+
+    def _medals_tab(self):
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+        layout.addWidget(_note("Preview the compact streak medals. Live streak tracking is not yet enabled in this build."))
+        self.medal_choice = QComboBox()
+        for n, spec in MEDALS.items():
+            self.medal_choice.addItem(f"{n}x — {spec[0]}", n)
+        layout.addWidget(self.medal_choice)
+        button = QPushButton("Preview medal")
+        button.setAutoDefault(False)
+        button.clicked.connect(lambda: self.stage.play_medal(self.medal_choice.currentData()))
+        layout.addWidget(button)
+        both = QPushButton("Preview with Prestige")
+        both.setAutoDefault(False)
+        both.clicked.connect(self._preview_medal_and_award)
+        layout.addWidget(both)
+        layout.addStretch()
+        return tab
+
+    def _preview_medal_and_award(self):
+        self.stage.play_award("prestige")
+        self.stage.play_medal(self.medal_choice.currentData())
 
     def _awards_tab(self):
         page = QWidget()
