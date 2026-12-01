@@ -43,7 +43,8 @@ from aqt.qt import (
 )
 
 from .achievements import AchievementEffect, DURATIONS, MAX_PENDING
-from .medals import MedalEffect
+from .medals import (MedalEffect, medal_size_percent,
+                     MIN_MEDAL_SIZE, MAX_MEDAL_SIZE)
 from .streaks import MEDALS
 from .effects import (
     ReviewEffect, _COLOR_KEYS, _COLOR_PRESETS, _hex_color, easy_palette,
@@ -74,6 +75,7 @@ def normalized_settings(config):
     for key in ("animated_hitmarkers", "play_hitmarker_sounds",
                 "show_promoted", "show_prestige", "show_medals"):
         settings[key] = bool(config.get(key, DEFAULTS[key]))
+    settings["medal_size_percent"] = medal_size_percent(config)
     # Preserve valid fractional scales until the user moves the integer slider.
     raw_scale = config.get("size_percent", DEFAULTS["size_percent"])
     settings["size_percent"] = (raw_scale if type(raw_scale) in (int, float)
@@ -253,6 +255,9 @@ class PreviewStage(QFrame):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self._position_static()
+        if self.medal is not None:
+            self.medal.tick()
+            self._update_medal_fit_status()
         if self.hit is not None:
             self.hit.setGeometry(self.rect())
             self._update_fit_status()
@@ -277,8 +282,19 @@ class PreviewStage(QFrame):
         if n not in MEDALS:
             return
         self.clear_medal()
-        self.medal = MedalEffect(self, n, self._medal_finished, lambda: self.award)
+        self.medal = MedalEffect(self, n, self._medal_finished, lambda: self.award,
+                                 size_percent=medal_size_percent(self.settings()))
         self.medal.start()
+        self._update_medal_fit_status()
+
+    def _update_medal_fit_status(self):
+        if self.medal is not None:
+            if not self.medal.isVisible():
+                self.status.setText("Not enough room for medal; enlarge preview.")
+            elif self.medal.hud_scale < self.medal.size_percent / 100 - .001:
+                self.status.setText(f"Medal fitted to {self.medal.hud_scale:.0%}; requested size unchanged.")
+            else:
+                self.status.setText(" ")
 
     def _medal_finished(self, effect):
         if self.medal is effect:
@@ -470,14 +486,27 @@ class SettingsDialog(QDialog):
         self._checkbox("show_medals", "Enable streak medals",
                        "Hard, Good and Easy extend the streak; Again resets it. "
                        "Medals appear from 2x through 10x during reviews.", layout)
+        self.medal_size_label = QLabel("125%")
+        layout.addWidget(QLabel("Medal size"))
+        layout.addWidget(self.medal_size_label)
+        self.medal_scale = QSlider(Qt.Orientation.Horizontal)
+        self.medal_scale.setRange(MIN_MEDAL_SIZE, MAX_MEDAL_SIZE)
+        self.medal_scale.setAccessibleName("Streak medal size")
+        layout.addWidget(self.medal_scale)
+        layout.addWidget(_note("100% = original size. This scales the entire medal and caption, independently of hitmarkers. The preview may fit large medals to available space."))
         layout.addWidget(_note("Preview any medal below without changing your study statistics."))
         self.medal_choice = QComboBox()
         for n, spec in MEDALS.items():
             self.medal_choice.addItem(f"{n}x — {spec[0]}", n)
         layout.addWidget(self.medal_choice)
+        self.medal_replay = QTimer(self)
+        self.medal_replay.setSingleShot(True)
+        self.medal_replay.setInterval(140)
+        self.medal_replay.timeout.connect(lambda: self.stage.play_medal(self.medal_choice.currentData()))
+        self.medal_scale.valueChanged.connect(self._change_medal_size)
         button = QPushButton("Preview medal")
         button.setAutoDefault(False)
-        button.clicked.connect(lambda: self.stage.play_medal(self.medal_choice.currentData()))
+        button.clicked.connect(self._preview_medal)
         layout.addWidget(button)
         both = QPushButton("Preview with Prestige")
         both.setAutoDefault(False)
@@ -486,7 +515,21 @@ class SettingsDialog(QDialog):
         layout.addStretch()
         return tab
 
+    def _change_medal_size(self, value):
+        self.values["medal_size_percent"] = value
+        self.medal_size_label.setText(f"{value}%")
+        if self.stage.medal is not None:
+            self.stage.medal.size_percent = value
+            self.stage.medal.tick()
+            self.stage._update_medal_fit_status()
+        self.medal_replay.start()
+
+    def _preview_medal(self):
+        self.medal_replay.stop()
+        self.stage.play_medal(self.medal_choice.currentData())
+
     def _preview_medal_and_award(self):
+        self.medal_replay.stop()
         self.stage.play_award("prestige")
         self.stage.play_medal(self.medal_choice.currentData())
 
@@ -524,6 +567,10 @@ class SettingsDialog(QDialog):
         self.scale.setValue(round(self.values["size_percent"]))
         self.scale.blockSignals(False)
         self.scale_label.setText(f'{self.values["size_percent"]:g}%')
+        self.medal_scale.blockSignals(True)
+        self.medal_scale.setValue(round(self.values["medal_size_percent"]))
+        self.medal_scale.blockSignals(False)
+        self.medal_size_label.setText(f'{self.values["medal_size_percent"]:g}%')
         for ease, spin in self.sizes.items():
             spin.blockSignals(True)
             spin.setValue(self.values[SIZE_KEYS[ease]])
@@ -558,6 +605,7 @@ class SettingsDialog(QDialog):
 
     def done(self, result):
         self.replay.stop()
+        self.medal_replay.stop()
         self.stage.clear()
         super().done(result)
 
