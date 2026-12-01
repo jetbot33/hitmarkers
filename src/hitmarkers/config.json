@@ -12,5 +12,6 @@
     "easy_outer_color": "auto",
     "show_promoted": true,
     "show_prestige": true,
-    "show_medals": true
+    "show_medals": true,
+    "medal_size_percent": 125
 }
