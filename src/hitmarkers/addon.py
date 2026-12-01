@@ -33,8 +33,10 @@ from aqt import mw
 
 from .reviewer import hook_into_reviewer
 from .settings import open_settings
+from .graduation_sync import install_audio_preview
 
 hook_into_reviewer()
 
 if mw is not None:
     mw.addonManager.setConfigAction(__name__, open_settings)
+    install_audio_preview(mw)
