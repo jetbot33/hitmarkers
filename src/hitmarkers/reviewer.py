@@ -30,6 +30,7 @@
 # Any modifications to this file must keep this entire header intact.
 
 # Fork modification: optional media; animated effects do not require PNG/WAV files.
+import sys
 from typing import Optional
 
 from anki.cards import Card
@@ -42,10 +43,12 @@ from aqt.gui_hooks import (
     reviewer_did_answer_card, reviewer_will_answer_card, state_will_change,
 )
 from aqt.reviewer import Reviewer
+from aqt.qt import QTimer
 
 from .consts import PACKAGE_PATH, USER_FILES_PATH
 from .feedback import confirm, close_confirm
 from .achievements import show_achievement, clear_achievements
+from .graduation_sync import GraduationTiming, SOUND_PACKAGE, graduation_wait
 
 _DEFAULT_MEDIA_SET = "hitmarkers"
 _DEFAULT_DURATION = 200
@@ -64,6 +67,18 @@ def _find_media(media_type: str, filename: str) -> Optional[str]:
 _before_answer = None
 
 
+def _show_timed_award(kind, synced):
+    if mw is None or mw.state != "review":
+        return
+    if synced:
+        # An audio-paired award must start now, not wait behind an older HUD.
+        clear_achievements()
+    show_achievement(mw, kind)
+
+
+_award_timing = GraduationTiming(QTimer.singleShot, _show_timed_award)
+
+
 def milestone_flags(old_type, old_interval, new_type, new_interval):
     """Detect scheduling transitions, not answer button labels."""
     if new_type != CARD_TYPE_REV:
@@ -77,7 +92,8 @@ def before_answer_card(ease_tuple, reviewer: Reviewer, card: Card):
     global _before_answer
     # Store primitives: Anki reloads the same Card object after scheduling.
     _before_answer = (
-        card.id, card.type, card.ivl, card.queue
+        card.id, card.type, card.ivl, card.queue,
+        getattr(sys.modules.get(SOUND_PACKAGE), "play_grad", None),
     ) if ease_tuple[0] else None
     return ease_tuple
 
@@ -105,17 +121,31 @@ def on_answer_card(reviewer: Reviewer, card: Card, ease: int):
     learned, mastered = milestone_flags(before[1], before[2], card.type, card.ivl)
     settings = mw.addonManager.getConfig(__name__) or {}
     # A direct leap into maturity receives the higher achievement only.
+    kind = None
     if mastered and settings.get("show_prestige", True):
-        show_achievement(mw, "prestige")
+        kind = "prestige"
     elif learned and settings.get("show_promoted", True):
         kind = "recovered" if before[1] == CARD_TYPE_RELEARNING else "promoted"
-        show_achievement(mw, kind)
+
+    audio = sys.modules.get(SOUND_PACKAGE)
+    try:
+        config = (mw.addonManager.getConfig(SOUND_PACKAGE) or {}) if audio else {}
+    except Exception:
+        config = {}
+    wait = graduation_wait(audio, config, before[3], card.queue)
+    if kind:
+        _award_timing.start(kind, audio, before[4], wait)
+    elif wait is not None:
+        # A newer graduation sound with visuals disabled must not be matched
+        # to a previous pending visual.
+        _award_timing.cancel()
 
 
 def on_state_change(new_state, old_state):
     global _before_answer
     if old_state == "review" and new_state != "review":
         _before_answer = None
+        _award_timing.cancel()
         close_confirm()
         clear_achievements()
 
