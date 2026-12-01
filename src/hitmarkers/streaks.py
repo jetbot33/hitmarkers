@@ -52,7 +52,7 @@ class Answer:
     card_id: int
     ease: int
     award: str = ""
-    # A stable review-log identity will be supplied by the reviewer integration.
+    # The unique review-log identity is captured after Anki commits an answer.
     review_id: int = 0
 
 
@@ -61,6 +61,7 @@ class Session:
 
     def __init__(self):
         self.events = []
+        self.journal = []
         self.streak = 0
         self.longest = 0
         self.ratings = [0, 0, 0, 0]
@@ -69,8 +70,12 @@ class Session:
         self.cards = {}
 
     def record(self, answer):
-        if answer.ease not in (1, 2, 3, 4):
+        if (answer.ease not in (1, 2, 3, 4) or not answer.review_id
+                or any(a.review_id == answer.review_id for a in self.journal)):
             return None
+        # A fresh answer after undo abandons the native redo branch.
+        self.journal = list(self.events)
+        self.journal.append(answer)
         self.events.append(answer)
         return self._apply(answer)
 
@@ -87,16 +92,16 @@ class Session:
         return medal
 
     def reconcile(self, surviving_review_ids):
-        """Rebuild only if confirmed review-log identities have disappeared.
-
-        A caller must supply the complete surviving subset of this session's
-        identities. Unknown (zero) identities are retained rather than guessed.
-        """
+        """Rebuild from confirmed surviving review IDs, including native redo."""
         surviving = set(surviving_review_ids)
-        retained = [a for a in self.events if not a.review_id or a.review_id in surviving]
-        if len(retained) == len(self.events):
+        # Keep undone events separately so a native redo can restore them.
+        retained = [a for a in self.journal if a.review_id in surviving]
+        if retained == self.events:
             return False
+        journal = self.journal
         self.__init__()
+        self.journal = journal
         for answer in retained:
-            self.record(answer)
+            self.events.append(answer)
+            self._apply(answer)
         return True
