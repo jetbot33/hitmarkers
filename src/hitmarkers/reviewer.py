@@ -212,7 +212,8 @@ def on_answer_card(reviewer: Reviewer, card: Card, ease: int):
         config = {}
     wait = graduation_wait(audio, config, before[3], card.queue)
     if kind:
-        _award_timing.start(kind, audio, before[4], wait)
+        _award_timing.start_reward(kind, audio, before[4], wait, config,
+                                   before[3], card.queue)
     elif wait is not None:
         # A newer graduation sound with visuals disabled must not be matched
         # to a previous pending visual.
