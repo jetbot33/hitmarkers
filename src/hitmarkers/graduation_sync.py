@@ -34,11 +34,15 @@
 Observe playback handles only; never replace or control the sound add-on's audio.
 """
 from time import monotonic
+from struct import iter_unpack
+from math import ceil
 
 SOUND_PACKAGE = "1951446409"
 POLL_MS = 16
 FALLBACK_MIN = 0.45
 FALLBACK_MAX = 3.0
+PLAYBACK_GRACE = 5.0
+MAX_LEAD_SECONDS = 3.0
 
 
 def playback_started(current, previous):
@@ -69,6 +73,42 @@ def graduation_wait(audio, config, old_queue, new_queue):
         return None
 
 
+def graduate_waves(audio):
+    try:
+        return tuple(audio.sound_objs["graduate"])
+    except (AttributeError, KeyError, TypeError):
+        return ()
+
+
+def audible_lead(wave):
+    """Estimate silent/near-silent PCM lead-in in 10 ms windows.
+
+    Only the verified simpleaudio PCM formats are supported. This is not a
+    measurement of speaker latency; unsupported/ambiguous audio uses zero.
+    """
+    try:
+        width = wave.bytes_per_sample
+        rate = int(wave.sample_rate)
+        channels = int(wave.num_channels)
+        if width not in (1, 2) or rate <= 0 or channels <= 0:
+            return 0.0
+        data = memoryview(wave.audio_data)
+        frames = min(len(data) // (width * channels), int(rate * MAX_LEAD_SECONDS))
+        block = max(1, rate // 100)
+        threshold = 327 if width == 2 else 2  # about 1% full-scale
+        for frame in range(0, frames, block):
+            chunk = data[frame * channels * width:min(frame + block, frames) * channels * width]
+            if width == 2:
+                samples = (v[0] for v in iter_unpack("<h", chunk))
+            else:
+                samples = (v - 128 for v in chunk)
+            if any(abs(v) >= threshold for v in samples):
+                return frame / rate
+    except (AttributeError, TypeError, ValueError, OverflowError, BufferError):
+        return 0.0
+    return 0.0  # entirely silent or onset beyond the bounded scan
+
+
 class GraduationTiming:
     """One cancellable, non-blocking pending visual; no collection or audio writes."""
 
@@ -86,9 +126,17 @@ class GraduationTiming:
         generation = self.generation
         began = self.clock()
         answer = getattr(audio, "play_easy", None)
-        # The sound add-on polls every 100 ms, with one final poll beyond
-        # wait_ease. Allow additional scheduling slack, but never wait forever.
-        deadline = None if wait is None else wait + 0.65
+        # The sound add-on's progress timer may be deferred by Anki. Its
+        # configured wait is not a wall-clock deadline. Only abandon an
+        # expected sound after a bounded grace period, not the nominal delay.
+        deadline = None if wait is None else wait + PLAYBACK_GRACE
+        waves = graduate_waves(audio) if deadline is not None else ()
+        selected = [waves[0] if len(waves) == 1 else None]
+
+        def emit(synced):
+            if generation == self.generation:
+                self.cancel()
+                self.show(kind, synced)
 
         def poll():
             if generation != self.generation:
@@ -97,16 +145,74 @@ class GraduationTiming:
             if deadline is not None:
                 current = getattr(audio, "play_grad", None)
                 if playback_started(current, previous):
-                    self.cancel()
-                    self.show(kind, True)
+                    detected = self.clock()
+                    lead = audible_lead(selected[0]) if selected[0] is not None else 0.0
+                    remaining = lead - (self.clock() - detected)
+                    if remaining > 0:
+                        self.later(ceil(remaining * 1000), lambda: emit(True))
+                    else:
+                        emit(True)
                     return
+                if any(current is wave for wave in waves):
+                    selected[0] = current
                 if elapsed < deadline:
                     self.later(POLL_MS, poll)
                     return
             if elapsed < FALLBACK_MIN or (elapsed < FALLBACK_MAX and is_playing(answer)):
                 self.later(POLL_MS, poll)
                 return
-            self.cancel()
-            self.show(kind, False)
+            emit(False)
 
         poll()
+
+
+def install_audio_preview(mw):
+    """One-click real sound + Recovered HUD, without scheduling a card."""
+    import random
+    import sys
+    from types import SimpleNamespace
+    from aqt.qt import QAction, QTimer
+    from aqt.utils import tooltip
+    from .achievements import AchievementEffect
+
+    action = QAction("Hitmarkers: Test Recovered audio", mw)
+    active = [None]
+
+    def finished(effect):
+        if active[0] is effect:
+            active[0] = None
+        action.setEnabled(True)
+
+    def run():
+        if mw.state == "review":
+            tooltip("Finish or leave the reviewer before testing graduation audio.")
+            return
+        audio = sys.modules.get(SOUND_PACKAGE)
+        waves = graduate_waves(audio)
+        try:
+            config = mw.addonManager.getConfig(SOUND_PACKAGE)["graduate"]
+            if not waves or not int(config["enable"]):
+                raise ValueError("Graduation sound is unavailable or disabled.")
+            wave = random.choice(waves)
+            volume = config["volume"]
+            action.setEnabled(False)
+            proxy = SimpleNamespace(sound_objs={"graduate": [wave]}, play_grad=wave)
+
+            def show(kind, synced):
+                if not synced:
+                    action.setEnabled(True)
+                    tooltip("Graduation playback could not be detected.")
+                    return
+                effect = AchievementEffect(mw, kind, finished)
+                active[0] = effect
+                effect.start()
+
+            timing = GraduationTiming(QTimer.singleShot, show)
+            proxy.play_grad = wave.play(volume)
+            timing.start("recovered", proxy, None, 0.0)
+        except Exception as exc:
+            action.setEnabled(True)
+            tooltip("Graduation preview unavailable: " + type(exc).__name__)
+
+    action.triggered.connect(run)
+    mw.form.menuTools.addAction(action)
