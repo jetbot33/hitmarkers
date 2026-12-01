@@ -72,7 +72,7 @@ def normalized_settings(config):
     """Display the same effective defaults as the renderer, without writing them."""
     settings = dict(DEFAULTS)
     for key in ("animated_hitmarkers", "play_hitmarker_sounds",
-                "show_promoted", "show_prestige"):
+                "show_promoted", "show_prestige", "show_medals"):
         settings[key] = bool(config.get(key, DEFAULTS[key]))
     # Preserve valid fractional scales until the user moves the integer slider.
     raw_scale = config.get("size_percent", DEFAULTS["size_percent"])
@@ -467,7 +467,10 @@ class SettingsDialog(QDialog):
     def _medals_tab(self):
         tab = QWidget()
         layout = QVBoxLayout(tab)
-        layout.addWidget(_note("Preview the compact streak medals. Live streak tracking is not yet enabled in this build."))
+        self._checkbox("show_medals", "Enable streak medals",
+                       "Hard, Good and Easy extend the streak; Again resets it. "
+                       "Medals appear from 2x through 10x during reviews.", layout)
+        layout.addWidget(_note("Preview any medal below without changing your study statistics."))
         self.medal_choice = QComboBox()
         for n, spec in MEDALS.items():
             self.medal_choice.addItem(f"{n}x — {spec[0]}", n)
