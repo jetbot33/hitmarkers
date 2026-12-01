@@ -43,6 +43,25 @@ from .achievements import _path, _stroke
 from .streaks import MEDALS
 
 HUD_WIDTH, HUD_HEIGHT = 170, 160
+DEFAULT_MEDAL_SIZE = 125
+MIN_MEDAL_SIZE, MAX_MEDAL_SIZE = 50, 200
+
+
+def medal_size_percent(config):
+    """Validate independently of the regular hitmarker scale."""
+    value = config.get("medal_size_percent", DEFAULT_MEDAL_SIZE)
+    if type(value) in (int, float) and MIN_MEDAL_SIZE <= value <= MAX_MEDAL_SIZE:
+        return value
+    return DEFAULT_MEDAL_SIZE
+
+
+def fit_medal_scale(percent, width, height, award_left=None):
+    """Fit the complete animated bounding box, leaving room for awards."""
+    available_width = width - 16
+    if award_left is not None:
+        available_width = min(available_width, award_left - 15)
+    return min(percent / 100, available_width / HUD_WIDTH,
+               (height - 16) / HUD_HEIGHT)
 
 
 def curve(t, frames):
@@ -147,12 +166,13 @@ class MedalEffect(QWidget):
     occupied geometry takes precedence, even when the window is resized.
     """
 
-    def __init__(self, parent, n, finished, award):
+    def __init__(self, parent, n, finished, award, size_percent=DEFAULT_MEDAL_SIZE):
         super().__init__(parent)
         self.n = n
         self.finished = finished
         self.award = award
         self.duration = MEDALS[n][4]
+        self.size_percent = medal_size_percent({"medal_size_percent": size_percent})
         self.hud_scale = 1.0
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -167,16 +187,17 @@ class MedalEffect(QWidget):
         parent = self.parentWidget()
         if parent is None:
             return False
-        scale = min(1.0, (parent.width()-16)/HUD_WIDTH,
-                    (parent.height()-16)/HUD_HEIGHT)
-        # Avoid illegibly small graphics on tiny windows.
-        if scale < .65:
-            return False
+        award = self.award()
+        award_visible = award is not None and award.isVisible()
+        scale = fit_medal_scale(self.size_percent, parent.width(), parent.height(),
+                                award.geometry().left() if award_visible else None)
         self.hud_scale = scale
+        # If even the minimum readable size will not fit, prioritize the award.
+        if scale < MIN_MEDAL_SIZE / 100:
+            return False
         w, h = round(HUD_WIDTH*scale), round(HUD_HEIGHT*scale)
         self.setGeometry(8, min(48, max(0, parent.height()-h-8)), w, h)
-        award = self.award()
-        if award is not None and award.isVisible():
+        if award_visible:
             if self.geometry().adjusted(-6, -6, 6, 6).intersects(award.geometry()):
                 return False
         return True
