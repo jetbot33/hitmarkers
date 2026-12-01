@@ -270,6 +270,9 @@ class PreviewStage(QFrame):
             return
         self.award = AchievementEffect(self, kind, self._award_finished)
         self.award.start()
+        if self.medal is not None:
+            self.medal.tick()
+            self._update_medal_fit_status()
 
     def _award_finished(self, effect):
         if self.award is not effect:
@@ -277,6 +280,9 @@ class PreviewStage(QFrame):
         self.award = None
         if self.pending:
             self.play_award(self.pending.popleft())
+        elif self.medal is not None:
+            self.medal.tick()
+            self._update_medal_fit_status()
 
     def play_medal(self, n):
         if n not in MEDALS:
@@ -299,11 +305,17 @@ class PreviewStage(QFrame):
     def _medal_finished(self, effect):
         if self.medal is effect:
             self.medal = None
+            self._clear_medal_notice()
+
+    def _clear_medal_notice(self):
+        if self.status.text().startswith(("Medal fitted", "Not enough room for medal")):
+            self.status.setText(" ")
 
     def clear_medal(self):
         if self.medal is not None:
             effect, self.medal = self.medal, None
             effect.stop()
+        self._clear_medal_notice()
 
     def clear(self):
         self.clear_medal()
@@ -591,8 +603,11 @@ class SettingsDialog(QDialog):
         self.values = dict(DEFAULTS)
         self.restored_defaults = True
         self._sync()
-        self.replay_ease = 3
-        self.replay.start()
+        if self.tabs.tabText(self.tabs.currentIndex()) == "Medals":
+            self._preview_medal()
+        else:
+            self.replay_ease = 3
+            self.replay.start()
 
     def _save(self):
         # Preserve unknown keys and any untouched settings. No writes on cancel.
