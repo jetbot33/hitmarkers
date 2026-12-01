@@ -31,11 +31,14 @@
 
 """Synchronize progression HUDs with the supported Advanced Answer Sounds fork.
 
-Observe playback handles only; never replace or control the sound add-on's audio.
+Observe native graduation playback. For non-native Prestige rewards, play
+a separate instance of the configured graduation sound without changing the sound add-on.
 """
 from time import monotonic
 from struct import iter_unpack
 from math import ceil
+from random import choice
+from types import SimpleNamespace
 
 SOUND_PACKAGE = "1951446409"
 POLL_MS = 16
@@ -110,7 +113,7 @@ def audible_lead(wave):
 
 
 class GraduationTiming:
-    """One cancellable, non-blocking pending visual; no collection or audio writes."""
+    """One cancellable, non-blocking pending reward; no collection writes."""
 
     def __init__(self, later, show, clock=monotonic):
         self.later = later
@@ -165,9 +168,52 @@ class GraduationTiming:
 
         poll()
 
+    def start_reward(self, kind, audio, previous, wait, config, old_queue, new_queue):
+        if kind == "prestige" and old_queue not in (0, 1) and new_queue == 2:
+            self.start_prestige(audio, config)
+        else:
+            self.start(kind, audio, previous, wait)
+
+    def start_prestige(self, audio, config):
+        """Play the configured graduation sound for a non-native mastery event."""
+        try:
+            grad = config["graduate"]
+            waves = graduate_waves(audio)
+            if int(grad["enable"]) != 1 or not waves:
+                raise ValueError("Graduation audio unavailable")
+            wave, volume = choice(waves), grad["volume"]
+        except (KeyError, TypeError, ValueError, AttributeError):
+            self.start("prestige", audio, None, None)
+            return
+        self.cancel()
+        generation = self.generation
+        began = self.clock()
+        answer = getattr(audio, "play_easy", None)
+
+        def play():
+            if generation != self.generation:
+                return
+            if is_playing(answer) and self.clock() - began < FALLBACK_MAX:
+                self.later(POLL_MS, play)
+                return
+            # Keep the handle private: never replace Advanced Answer Sounds'
+            # native play_grad or play_easy globals.
+            try:
+                handle = wave.play(volume)
+                if not playback_started(handle, None):
+                    raise ValueError("No playback handle")
+            except Exception:
+                self.cancel()
+                self.show("prestige", False)
+                return
+            proxy = SimpleNamespace(sound_objs={"graduate": [wave]}, play_grad=handle)
+            self.start("prestige", proxy, None, 0.0)
+
+        play()
+
 
 def install_audio_preview(mw):
-    """One-click real sound + Recovered HUD, without scheduling a card."""
+    """One-click real sound + reward HUDs, without scheduling a card."""
     import random
     import sys
     from types import SimpleNamespace
@@ -175,15 +221,20 @@ def install_audio_preview(mw):
     from aqt.utils import tooltip
     from .achievements import AchievementEffect
 
-    action = QAction("Hitmarkers: Test Recovered audio", mw)
+    actions = {kind: QAction("Hitmarkers: Test " + kind.title() + " audio", mw)
+               for kind in ("recovered", "prestige")}
     active = [None]
+
+    def enable_actions(enabled):
+        for action in actions.values():
+            action.setEnabled(enabled)
 
     def finished(effect):
         if active[0] is effect:
             active[0] = None
-        action.setEnabled(True)
+        enable_actions(True)
 
-    def run():
+    def run(kind):
         if mw.state == "review":
             tooltip("Finish or leave the reviewer before testing graduation audio.")
             return
@@ -195,12 +246,12 @@ def install_audio_preview(mw):
                 raise ValueError("Graduation sound is unavailable or disabled.")
             wave = random.choice(waves)
             volume = config["volume"]
-            action.setEnabled(False)
+            enable_actions(False)
             proxy = SimpleNamespace(sound_objs={"graduate": [wave]}, play_grad=wave)
 
             def show(kind, synced):
                 if not synced:
-                    action.setEnabled(True)
+                    enable_actions(True)
                     tooltip("Graduation playback could not be detected.")
                     return
                 effect = AchievementEffect(mw, kind, finished)
@@ -208,11 +259,15 @@ def install_audio_preview(mw):
                 effect.start()
 
             timing = GraduationTiming(QTimer.singleShot, show)
-            proxy.play_grad = wave.play(volume)
-            timing.start("recovered", proxy, None, 0.0)
+            if kind == "prestige":
+                timing.start_prestige(proxy, {"graduate": config})
+            else:
+                proxy.play_grad = wave.play(volume)
+                timing.start(kind, proxy, None, 0.0)
         except Exception as exc:
-            action.setEnabled(True)
+            enable_actions(True)
             tooltip("Graduation preview unavailable: " + type(exc).__name__)
 
-    action.triggered.connect(run)
-    mw.form.menuTools.addAction(action)
+    for kind, action in actions.items():
+        action.triggered.connect(lambda checked=False, k=kind: run(k))
+        mw.form.menuTools.addAction(action)
