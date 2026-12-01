@@ -1,11 +1,9 @@
 """Install only the verified graduation synchronization and preview update on macOS."""
 import hashlib
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
-import time
 from datetime import datetime
 from pathlib import Path
 from urllib.request import urlopen
@@ -47,8 +45,14 @@ def fetch():
     return result
 
 
-def apple(script):
-    return subprocess.check_output(["osascript", "-e", script], text=True, timeout=20).strip()
+def require_anki_closed():
+    # Read-only process check. Never close or reopen the user's app.
+    result = subprocess.run(["/usr/bin/pgrep", "-ix", "Anki"],
+                            capture_output=True, text=True, timeout=10)
+    if result.returncode == 0:
+        raise RuntimeError("Quit Anki manually (Command+Q), then rerun. No files changed.")
+    if result.returncode != 1:
+        raise RuntimeError("Could not verify Anki is closed. No files changed.")
 
 
 def atomic_write(path, data):
@@ -90,21 +94,13 @@ def main():
     if sys.platform != "darwin":
         raise RuntimeError("This installer is for macOS only.")
     root = Path.home() / "Library/Application Support/Anki2/addons21/1776869150"
+    require_anki_closed()
     old = snapshot(root)
     new = fetch()
     if old == new:
         print("PASS — update already installed. Restart Anki if necessary.")
         return
-    running = apple('application "Anki" is running') == "true"
-    if running:
-        print("Closing Anki normally...", flush=True)
-        apple('tell application "Anki" to quit')
-        for _ in range(30):
-            if apple('application "Anki" is running') != "true":
-                break
-            time.sleep(.5)
-        else:
-            raise RuntimeError("Anki is still running. No files changed.")
+    require_anki_closed()
     if snapshot(root) != old:
         raise RuntimeError("Installed files changed while preparing the update.")
     backup = root.parent.parent / "hitmarkers-backups" / ("graduation-" + datetime.now().strftime("%Y%m%d-%H%M%S-%f"))
@@ -112,7 +108,7 @@ def main():
     print("PASS — Prestige audio update installed and verified.")
     print("Backup: " + str(backup))
     print("Preview: Tools > Hitmarkers: Test Prestige audio")
-    subprocess.run(["open", "-a", "Anki"], check=False)
+    print("Open Anki manually when ready.")
 
 
 if __name__ == "__main__":
