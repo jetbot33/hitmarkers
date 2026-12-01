@@ -11,5 +11,6 @@
     "easy_color": "electric_blue",
     "easy_outer_color": "auto",
     "show_promoted": true,
-    "show_prestige": true
+    "show_prestige": true,
+    "show_medals": true
 }
