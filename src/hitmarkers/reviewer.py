@@ -51,7 +51,7 @@ from .feedback import confirm, close_confirm
 from .achievements import show_achievement, clear_achievements
 from .graduation_sync import GraduationTiming, SOUND_PACKAGE, graduation_wait
 from . import achievements
-from .medals import MedalEffect
+from .medals import MedalEffect, medal_size_percent
 from .streaks import Answer, Session, MEDALS
 
 _DEFAULT_MEDIA_SET = "hitmarkers"
@@ -86,11 +86,12 @@ def _medal_finished(effect):
         _medal = None
 
 
-def _show_medal(n):
+def _show_medal(n, settings):
     global _medal
     _clear_medal()
     if mw is not None and n in MEDALS:
-        _medal = MedalEffect(mw, n, _medal_finished, lambda: achievements._active)
+        _medal = MedalEffect(mw, n, _medal_finished, lambda: achievements._active,
+                             size_percent=medal_size_percent(settings))
         _medal.start()
 
 
@@ -198,7 +199,7 @@ def on_answer_card(reviewer: Reviewer, card: Card, ease: int):
         if ease == 1 or not settings.get("show_medals", True):
             _clear_medal()
         elif medal is not None:
-            _show_medal(medal)
+            _show_medal(medal, settings)
     else:
         # A missing identity cannot safely extend a streak.
         _clear_medal()
