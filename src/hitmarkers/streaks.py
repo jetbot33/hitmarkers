@@ -66,7 +66,7 @@ class Session:
         self.longest = 0
         self.ratings = [0, 0, 0, 0]
         self.medals = {n: 0 for n in MEDALS}
-        self.awards = {k: 0 for k in ("promoted", "recovered", "prestige")}
+        self.awards = {k: 0 for k in ("promoted", "recovered", "prestige", "master", "immortal")}
         self.cards = {}
 
     def record(self, answer):
