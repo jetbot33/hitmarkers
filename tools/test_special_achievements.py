@@ -66,5 +66,38 @@ class MedalTests(unittest.TestCase):
         card.odid=5
         self.assertIsNone(m.capture(col,card))
 
+class QtTests(unittest.TestCase):
+    def test_vector_frames(self):
+        try:
+            from PyQt6 import QtCore, QtGui, QtWidgets
+        except ImportError:
+            self.skipTest("PyQt6 unavailable")
+        import types
+        aqt=types.ModuleType("aqt")
+        qt=types.ModuleType("aqt.qt")
+        for module in (QtCore,QtGui,QtWidgets):
+            for name in dir(module):
+                if name.startswith("Q"):
+                    setattr(qt,name,getattr(module,name))
+        qt.Qt=QtCore.Qt
+        sys.modules["aqt"]=aqt
+        sys.modules["aqt.qt"]=qt
+        app=QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        art_spec=importlib.util.spec_from_file_location("special_art",path.with_name("special_art.py"))
+        art=importlib.util.module_from_spec(art_spec)
+        art_spec.loader.exec_module(art)
+        for kind in art.LABELS:
+            for t in (0,32,90,160,220,320,480,900,3000):
+                image=QtGui.QImage(120,120,QtGui.QImage.Format.Format_ARGB32_Premultiplied)
+                image.fill(QtGui.QColor("transparent"))
+                p=QtGui.QPainter(image)
+                try:
+                    p.translate(60,60)
+                    art.paint_special(p,kind,t,1.)
+                finally:
+                    p.end()
+                if t>=90:
+                    self.assertGreater(image.pixelColor(60,60).alpha(),0)
+
 if __name__=="__main__":
     unittest.main()
