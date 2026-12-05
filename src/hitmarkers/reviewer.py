@@ -50,7 +50,7 @@ from .consts import PACKAGE_PATH, USER_FILES_PATH
 from .feedback import confirm, close_confirm
 from .achievements import show_achievement, clear_achievements
 from .graduation_sync import GraduationTiming, SOUND_PACKAGE, graduation_wait
-from . import achievements
+from . import achievements, ranks
 from .medals import MedalEffect, medal_size_percent
 from .streaks import Answer, Session, MEDALS
 
@@ -159,6 +159,7 @@ def before_answer_card(ease_tuple, reviewer: Reviewer, card: Card):
         card.id, card.type, card.ivl, card.queue,
         getattr(sys.modules.get(SOUND_PACKAGE), "play_grad", None),
         _last_review_id(card.id),
+        ranks.prepare(reviewer, card) if card.queue != QUEUE_TYPE_PREVIEW else {},
     ) if ease_tuple[0] else None
     return ease_tuple
 
@@ -183,18 +184,25 @@ def on_answer_card(reviewer: Reviewer, card: Card, ease: int):
         return
     if before[3] == QUEUE_TYPE_PREVIEW or card.queue == QUEUE_TYPE_PREVIEW:
         return
-    learned, mastered = milestone_flags(before[1], before[2], card.type, card.ivl)
     settings = mw.addonManager.getConfig(__name__) or {}
-    # A direct leap into maturity receives the higher achievement only.
-    kind = None
-    if mastered and settings.get("show_prestige", True):
-        kind = "prestige"
-    elif learned and settings.get("show_promoted", True):
-        kind = "recovered" if before[1] == CARD_TYPE_RELEARNING else "promoted"
-
-    # Count only committed answers with a newly created review-log entry.
+    # Only committed, newly logged answers can trigger rewards. The rank
+    # decision was attached to Anki's native answer state before scheduling.
     review_id = _last_review_id(card.id)
-    if before[5] is not None and review_id and review_id > before[5]:
+    committed = before[5] is not None and review_id and review_id > before[5]
+    kind = ranks.committed_award(before[6], card, ease) if committed else None
+    # Preserve graduation/recovery feedback on older or incompatible
+    # custom-data implementations, but never invent advanced promotions.
+    if committed and not before[6] and ease > 1 and card.type == CARD_TYPE_REV:
+        if before[1] in (CARD_TYPE_NEW, CARD_TYPE_LRN):
+            kind = "promoted"
+        elif before[1] == CARD_TYPE_RELEARNING:
+            kind = "recovered"
+    if kind in ("promoted", "recovered") and not settings.get("show_promoted", True):
+        kind = None
+    elif kind in ("prestige", "master", "immortal") and not settings.get("show_prestige", True):
+        kind = None
+
+    if committed:
         medal = _session.record(Answer(card.id, ease, kind or "", review_id))
         if ease == 1 or not settings.get("show_medals", True):
             _clear_medal()
