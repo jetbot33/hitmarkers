@@ -41,6 +41,7 @@ from aqt.qt import (
 )
 
 from .rank_art import paint_rank, paint_banner_sheen, RANK_INDEX
+from .special_art import paint_special, LABELS, PALETTES
 
 DURATIONS = {"promoted": 3500, "recovered": 3500, "prestige": 4500,
              "master": 4800, "immortal": 5200}
@@ -53,6 +54,9 @@ AWARD_TEXT = {
     "master": ("MASTER", "ADVANCED MASTERY"),
     "immortal": ("IMMORTAL", "SUPREME MASTERY"),
 }
+DURATIONS.update({"longshot": 3200, "comeback": 3500, "timeless": 4000})
+EXIT_DURATIONS.update(dict.fromkeys(LABELS, 400))
+AWARD_TEXT.update(LABELS)
 MAX_PENDING = 4
 _active = None
 _pending = deque(maxlen=MAX_PENDING)
@@ -255,12 +259,15 @@ class AchievementEffect(QWidget):
         edge.setColorAt(1, QColor("#F5D58F"))
         _stroke(p, panel, QBrush(edge), 1.0)
         width = 3 if self.kind in ("prestige", "master", "immortal") else 2
-        p.fillRect(QRectF(313, 19, width, 62), QColor("#D5AD57"))
+        accent = PALETTES[self.kind] if self.kind in LABELS else ("#F7D998", "#D5AD57", "#D3BE96")
+        p.fillRect(QRectF(313, 19, width, 62), QColor(accent[1]))
 
         p.save()
         p.translate(63, 50)
         if self.kind in RANK_INDEX:
             paint_rank(p, self.kind, t)
+        elif self.kind in LABELS:
+            paint_special(p, self.kind, t, alpha)
         else:
             self.paint_insignia(p, t, alpha)
         p.restore()
@@ -271,8 +278,8 @@ class AchievementEffect(QWidget):
         p.setOpacity(alpha * text_ease)
         heading, subtitle = AWARD_TEXT[self.kind]
         for text, size, spacing, y, color in (
-            (heading, 23, 1.0, 44, "#F7D998"),
-            (subtitle, 11, 1.2, 65, "#D3BE96"),
+            (heading, 23, 1.0, 44, accent[0]),
+            (subtitle, 11, 1.2, 65, "#D3BE96" if self.kind not in LABELS else accent[1]),
         ):
             font = QFont()
             font.setPixelSize(size)
