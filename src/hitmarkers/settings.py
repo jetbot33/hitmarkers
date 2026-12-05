@@ -392,7 +392,8 @@ class SettingsDialog(QDialog):
         right.addSpacing(4)
         right.addWidget(QLabel("Preview achievements"))
         awards = QHBoxLayout()
-        for kind, text in (("promoted", "Promoted"), ("recovered", "Recovered"), ("prestige", "Prestige")):
+        for kind, text in (("promoted", "Recruit"), ("prestige", "Specialist"), ("master", "Master"),
+                           ("immortal", "Immortal"), ("recovered", "Recovered")):
             button = QPushButton(text)
             button.setAutoDefault(False)
             button.clicked.connect(lambda _checked=False, k=kind: self.stage.play_award(k))
@@ -520,7 +521,7 @@ class SettingsDialog(QDialog):
         button.setAutoDefault(False)
         button.clicked.connect(self._preview_medal)
         layout.addWidget(button)
-        both = QPushButton("Preview with Prestige")
+        both = QPushButton("Preview with Specialist")
         both.setAutoDefault(False)
         both.clicked.connect(self._preview_medal_and_award)
         layout.addWidget(both)
@@ -548,12 +549,12 @@ class SettingsDialog(QDialog):
     def _awards_tab(self):
         page = QWidget()
         layout = QVBoxLayout(page)
-        self._checkbox("show_promoted", "Promoted / Recovered",
+        self._checkbox("show_promoted", "Recruit / Recovered",
                        f"CARD LEARNED for first graduation; CARD RELEARNED after a lapse. Duration: {DURATIONS['promoted']/1000:g} seconds.", layout)
         layout.addSpacing(14)
-        self._checkbox("show_prestige", "Prestige — CARD MASTERED",
-                       "A review interval crosses the 21-day maturity threshold. "
-                       f"Duration: {DURATIONS['prestige']/1000:g} seconds.", layout)
+        self._checkbox("show_prestige", "Advanced rank promotions",
+                       "Specialist: 21-day interval. Master: 90-day FSRS stability. "
+                       "Immortal: 180-day FSRS stability. Ranks advance one at a time.", layout)
         layout.addSpacing(14)
         layout.addWidget(_note("Awards appear in the top-right, independently of regular hitmarkers."))
         layout.addStretch()
