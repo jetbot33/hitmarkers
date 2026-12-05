@@ -221,7 +221,7 @@ def install_audio_preview(mw):
     from aqt.utils import tooltip
     from .achievements import AchievementEffect
 
-    actions = {kind: QAction("Hitmarkers: Test " + kind.title() + " audio", mw)
+    actions = {kind: QAction("Hitmarkers: Test " + ("Specialist" if kind == "prestige" else kind.title()) + " audio", mw)
                for kind in ("recovered", "prestige")}
     active = [None]
 
