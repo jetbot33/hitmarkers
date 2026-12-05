@@ -169,12 +169,12 @@ class GraduationTiming:
         poll()
 
     def start_reward(self, kind, audio, previous, wait, config, old_queue, new_queue):
-        if kind == "prestige" and old_queue not in (0, 1) and new_queue == 2:
-            self.start_prestige(audio, config)
+        if kind in ("prestige", "master", "immortal") and old_queue not in (0, 1) and new_queue == 2:
+            self.start_prestige(audio, config, kind)
         else:
             self.start(kind, audio, previous, wait)
 
-    def start_prestige(self, audio, config):
+    def start_prestige(self, audio, config, kind="prestige"):
         """Play the configured graduation sound for a non-native mastery event."""
         try:
             grad = config["graduate"]
@@ -183,7 +183,7 @@ class GraduationTiming:
                 raise ValueError("Graduation audio unavailable")
             wave, volume = choice(waves), grad["volume"]
         except (KeyError, TypeError, ValueError, AttributeError):
-            self.start("prestige", audio, None, None)
+            self.start(kind, audio, None, None)
             return
         self.cancel()
         generation = self.generation
@@ -204,10 +204,10 @@ class GraduationTiming:
                     raise ValueError("No playback handle")
             except Exception:
                 self.cancel()
-                self.show("prestige", False)
+                self.show(kind, False)
                 return
             proxy = SimpleNamespace(sound_objs={"graduate": [wave]}, play_grad=handle)
-            self.start("prestige", proxy, None, 0.0)
+            self.start(kind, proxy, None, 0.0)
 
         play()
 
