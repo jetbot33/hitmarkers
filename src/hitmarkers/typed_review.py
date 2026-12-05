@@ -134,9 +134,19 @@ def install():
         try:
             reviewer = active()
             if reviewer is not None and context is reviewer and reviewer.card is not None:
-                receiver.receive(message, active_reviewer=True,
-                                 answer_phase=reviewer.state == "answer",
-                                 card_id=reviewer.card.id)
+                accepted = receiver.receive(message, active_reviewer=True,
+                                            answer_phase=reviewer.state == "answer",
+                                            card_id=reviewer.card.id)
+                if accepted:
+                    # Temporary test-only diagnostic; remove after live verification.
+                    from aqt.utils import tooltip
+                    result = receiver.result
+                    tooltip(
+                        f"Hitmarkers test: RESULT RECEIVED — {result.aggregate.upper()}<br>"
+                        f"Correct: {result.ok} · Typo: {result.typo} · "
+                        f"Uncertain: {result.uncertain} · Incorrect: {result.bad}",
+                        period=5000,
+                    )
         except Exception:
             # Do not let a typed-answer integration break the reviewer.
             pass
