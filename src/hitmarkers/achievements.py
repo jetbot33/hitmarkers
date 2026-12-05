@@ -40,12 +40,18 @@ from aqt.qt import (
     QTimer, QWidget,
 )
 
-DURATIONS = {"promoted": 3500, "recovered": 3500, "prestige": 4500}
-EXIT_DURATIONS = {"promoted": 400, "recovered": 400, "prestige": 450}
+from .rank_art import paint_rank, paint_banner_sheen, RANK_INDEX
+
+DURATIONS = {"promoted": 3500, "recovered": 3500, "prestige": 4500,
+             "master": 4800, "immortal": 5200}
+EXIT_DURATIONS = {"promoted": 400, "recovered": 400, "prestige": 450,
+                  "master": 500, "immortal": 500}
 AWARD_TEXT = {
-    "promoted": ("PROMOTED", "CARD LEARNED"),
+    "promoted": ("RECRUIT", "CARD LEARNED"),
     "recovered": ("RECOVERED", "CARD RELEARNED"),
-    "prestige": ("PRESTIGE", "CARD MASTERED"),
+    "prestige": ("SPECIALIST", "CARD MASTERED"),
+    "master": ("MASTER", "ADVANCED MASTERY"),
+    "immortal": ("IMMORTAL", "SUPREME MASTERY"),
 }
 MAX_PENDING = 4
 _active = None
@@ -61,7 +67,7 @@ OUTER_RADIUS, INNER_RADIUS = 46, 39
 # the actual sloping-edge clearance instead of centering the bounding box.
 PROMOTED_GEOMETRY = (29, 14, 1, 19, 2)
 PRESTIGE_GEOMETRY = (20, 9, 1, 12.5, 3)
-PRESTIGE_CENTER_Y = -4.0  # Slight downward optical adjustment from the equal-clearance position.
+PRESTIGE_CENTER_Y = -3.0  # Slight downward optical adjustment from the equal-clearance position.
 
 
 def _curve(t, frames):
@@ -248,12 +254,15 @@ class AchievementEffect(QWidget):
         edge.setColorAt(0.55, QColor(190, 155, 89, 155))
         edge.setColorAt(1, QColor("#F5D58F"))
         _stroke(p, panel, QBrush(edge), 1.0)
-        width = 3 if self.prestige else 2
+        width = 3 if self.kind in ("prestige", "master", "immortal") else 2
         p.fillRect(QRectF(313, 19, width, 62), QColor("#D5AD57"))
 
         p.save()
         p.translate(63, 50)
-        self.paint_insignia(p, t, alpha)
+        if self.kind in RANK_INDEX:
+            paint_rank(p, self.kind, t)
+        else:
+            self.paint_insignia(p, t, alpha)
         p.restore()
 
         text_ease = _ease((t - 60) / 130)
@@ -279,6 +288,8 @@ class AchievementEffect(QWidget):
         p.setPen(QPen(QBrush(edge), 0.8))
         p.drawLine(QPointF(123, 77), QPointF(123 + 171 * _ease((t - 170) / 170), 77))
         p.restore()
+        if self.kind in RANK_INDEX:
+            paint_banner_sheen(p, self.kind, t, alpha, panel)
 
     def paint_insignia(self, p, t, alpha):
         prestige = self.prestige
