@@ -70,7 +70,7 @@ def decode(value):
 def step(old, new, rank, pending, ease, elapsed, interval, stability):
     """Return (earned rank, pending recovery, reward) for one answer."""
     qualified=qualification(interval,stability)
-    if old in (NEW,LEARNING):
+    if old in (NEW,LEARNING) or rank==0:
         if new==REVIEW and ease>1:
             return 1,False,"promoted"
         return 0,False,None
@@ -136,17 +136,15 @@ def prepare(reviewer,card):
         if KEY in current_data:
             rank,previous_lapses,pending=decode(current_data[KEY])
             # Reconcile reviews performed on a device without Hitmarkers.
-            if old==REVIEW and (pending or previous_lapses!=lapses):
+            if old==REVIEW and (pending or previous_lapses<lapses):
                 rank,pending=min(max(1,rank),baseline),False
             elif old==RELEARNING:
-                pending=True
+                pending=rank>0
         else:
             rank=baseline if old in (REVIEW,RELEARNING) else 0
             pending=old==RELEARNING
         if old in (NEW,LEARNING):
             rank,pending=0,False
-        elif old in (REVIEW,RELEARNING):
-            rank=max(1,rank)
         elapsed=int(current.review.elapsed_days) if old==REVIEW else 0
         staged=[]
         for ease,name in enumerate(("again","hard","good","easy"),1):
@@ -172,7 +170,7 @@ def prepare(reviewer,card):
                 return {}
             data[KEY]=code
             raw=json.dumps(data,separators=(",",":"),ensure_ascii=False,allow_nan=False)
-            if len(raw.encode("utf-8"))>MAX_BYTES:
+            if len(raw.encode("utf-8"))>MAX_BYTES or any(len(k.encode("utf-8"))>8 for k in data):
                 return {}
             staged.append((ease,state,raw,code,award))
         # Validation is complete before any state is changed.
