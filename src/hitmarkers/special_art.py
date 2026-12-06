@@ -1,16 +1,20 @@
 """Compact, original vector special medals. No external assets or audio."""
 from math import cos, sin, pi
+from pathlib import Path
+from PyQt6.QtSvg import QSvgRenderer
 from aqt.qt import QColor, QBrush, QPen, QPainterPath, QLinearGradient, QPointF, QRectF, Qt
 
 PALETTES = {
     "longshot": ("#FFF0C3", "#A48747", "#5A492F"),
     "comeback": ("#FFDAA2", "#C47B48", "#663822"),
     "timeless": ("#EDF8FF", "#91B2C4", "#455D70"),
+    "deity": ("#FFF1CC", "#D7B57A", "#8867CD"),
 }
 LABELS = {
     "longshot": ("LONGSHOT", "AGAINST THE ODDS"),
     "comeback": ("COMEBACK", "AGAINST ADVERSITY"),
     "timeless": ("TIMELESS", "ENDURING KNOWLEDGE"),
+    "deity": ("DEITY", "20-YEAR RETENTION"),
 }
 
 def polygon(points):
@@ -27,6 +31,18 @@ def metal(colors):
         g.setColorAt(pos, QColor(color))
     return QBrush(g)
 
+_deity_renderer = None
+
+def deity_renderer():
+    """Cache the exact approved SVG; no raster fallback or external resources."""
+    global _deity_renderer
+    if _deity_renderer is None:
+        renderer = QSvgRenderer(str(Path(__file__).with_name("deity.svg")))
+        if not renderer.isValid():
+            raise ValueError("Invalid packaged Deity vector")
+        _deity_renderer = renderer
+    return _deity_renderer
+
 def paint_special(p, kind, t, alpha):
     colors = PALETTES[kind]
     brush = metal(colors)
@@ -35,6 +51,12 @@ def paint_special(p, kind, t, alpha):
     p.save()
     p.scale(scale, scale)
     p.setOpacity(alpha * min(1., t / 90))
+    if kind == "deity":
+        try:
+            deity_renderer().render(p, QRectF(-41, -42.025, 82, 84.05))
+        finally:
+            p.restore()
+        return
     if kind == "comeback":
         outer = polygon([(-39,-30),(0,-43),(39,-30),(34,18),(0,43),(-34,18)])
     else:
