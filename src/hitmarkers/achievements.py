@@ -54,7 +54,7 @@ AWARD_TEXT = {
     "master": ("MASTER", "ADVANCED MASTERY"),
     "immortal": ("IMMORTAL", "SUPREME MASTERY"),
 }
-DURATIONS.update({"longshot": 3200, "comeback": 3500, "timeless": 4000})
+DURATIONS.update({"longshot": 3200, "comeback": 3500, "timeless": 4000, "deity": 5200})
 EXIT_DURATIONS.update(dict.fromkeys(LABELS, 400))
 AWARD_TEXT.update(LABELS)
 MAX_PENDING = 4
