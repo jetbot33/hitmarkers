@@ -41,8 +41,24 @@ from aqt.qt import (
 
 from .achievements import _path, _stroke
 from .streaks import MEDALS
+from .special_art import LABELS, PALETTES, paint_special
 
 HUD_WIDTH, HUD_HEIGHT = 170, 160
+ROW_STRIDE = 152
+RETENTION_MEDALS = frozenset(('timeless', 'monumental', 'mythic', 'eternal', 'deity'))
+
+def medal_category(kind):
+    return 0 if isinstance(kind, int) else 2 if kind in RETENTION_MEDALS else 1
+
+def reward_duration(kind):
+    return MEDALS[kind][4] if isinstance(kind, int) else 5200 if kind == 'deity' else 4000 if medal_category(kind) == 2 else 3400
+
+def row_width(count):
+    return HUD_WIDTH + ROW_STRIDE * max(0, count - 1)
+
+def ordered_rewards(kinds):
+    return sorted({medal_category(k): k for k in kinds if k in MEDALS or k in LABELS}.values(), key=medal_category)
+
 DEFAULT_MEDAL_SIZE = 125
 MIN_MEDAL_SIZE, MAX_MEDAL_SIZE = 50, 200
 
@@ -55,12 +71,12 @@ def medal_size_percent(config):
     return DEFAULT_MEDAL_SIZE
 
 
-def fit_medal_scale(percent, width, height, award_left=None):
+def fit_medal_scale(percent, width, height, award_left=None, count=1):
     """Fit the complete animated bounding box, leaving room for awards."""
     available_width = width - 16
     if award_left is not None:
         available_width = min(available_width, award_left - 15)
-    return min(percent / 100, available_width / HUD_WIDTH,
+    return min(percent / 100, available_width / row_width(count),
                (height - 16) / HUD_HEIGHT)
 
 
@@ -171,7 +187,9 @@ class MedalEffect(QWidget):
         self.n = n
         self.finished = finished
         self.award = award
-        self.duration = MEDALS[n][4]
+        self.entries = [(k, 0) for k in ordered_rewards((n,) if isinstance(n, (int, str)) else n)]
+        self.duration = 0
+        self._reset_duration()
         self.size_percent = medal_size_percent({"medal_size_percent": size_percent})
         self.hud_scale = 1.0
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -183,6 +201,27 @@ class MedalEffect(QWidget):
         self.timer.setInterval(8)
         self.timer.timeout.connect(self.tick)
 
+    def _reset_duration(self):
+        self.duration = max((start + reward_duration(k) for k, start in self.entries), default=0)
+
+    def add_rewards(self, kinds):
+        now = self.clock.elapsed()
+        active = {medal_category(k): (k, start) for k, start in self.entries
+                  if now < start + reward_duration(k)}
+        for index, k in enumerate(ordered_rewards(kinds)):
+            active[medal_category(k)] = (k, now + 100 * index)
+        self.entries = [active[c] for c in sorted(active)]
+        self._reset_duration()
+        self.tick()
+
+    def drop_streak(self):
+        # Keep the other slots in place until a new reward arrives.
+        now = self.clock.elapsed()
+        self.entries = [(k, min(start, now-reward_duration(k)) if medal_category(k)==0 else start)
+                        for k,start in self.entries]
+        self._reset_duration()
+        self.tick()
+
     def position(self):
         parent = self.parentWidget()
         if parent is None:
@@ -190,12 +229,12 @@ class MedalEffect(QWidget):
         award = self.award()
         award_visible = award is not None and award.isVisible()
         scale = fit_medal_scale(self.size_percent, parent.width(), parent.height(),
-                                award.geometry().left() if award_visible else None)
+                                award.geometry().left() if award_visible else None, len(self.entries))
         self.hud_scale = scale
         # If even the minimum readable size will not fit, prioritize the award.
         if scale < MIN_MEDAL_SIZE / 100:
             return False
-        w, h = round(HUD_WIDTH*scale), round(HUD_HEIGHT*scale)
+        w, h = round(row_width(len(self.entries))*scale), round(HUD_HEIGHT*scale)
         self.setGeometry(8, min(48, max(0, parent.height()-h-8)), w, h)
         if award_visible:
             if self.geometry().adjusted(-6, -6, 6, 6).intersects(award.geometry()):
@@ -204,6 +243,8 @@ class MedalEffect(QWidget):
 
     def start(self):
         self.clock.start()
+        self.entries = [(k, 100*i) for i,(k,_) in enumerate(self.entries)]
+        self._reset_duration()
         self.tick()
         self.timer.start()
 
@@ -226,41 +267,68 @@ class MedalEffect(QWidget):
     def paintEvent(self, event):
         if not self.clock.isValid():
             return
-        name, light, dark, size, duration, intro, shine, fade = MEDALS[self.n]
-        t = min(duration, self.clock.elapsed())
-        alpha = curve(t, ((0, 0), (65, 1), (duration-fade, 1), (duration, 0)))
-        punch = curve(t, ((0, .79), (intro*.35, 1.14 if self.n == 10 else 1.10),
-                          (intro*.73, .97), (intro, 1), (duration-fade, 1),
-                          (duration, .97)))
+        now = self.clock.elapsed()
         p = QPainter(self)
         try:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
             p.scale(self.hud_scale, self.hud_scale)
-            p.translate(HUD_WIDTH/2, HUD_HEIGHT/2)
-            p.scale(punch, punch)
-            p.translate(-HUD_WIDTH/2, -HUD_HEIGHT/2)
-            p.setOpacity(alpha)
-            p.save()
-            p.translate(85, 65)
-            p.scale(size/64, size/64)
-            _medal_face(p, self.n, t, intro, shine, light, dark)
-            p.restore()
-            font = _font(12)
-            metrics = QFontMetricsF(font)
-            width = max(84, min(132, metrics.horizontalAdvance(name)+22))
-            while metrics.horizontalAdvance(name) > width-14 and font.pixelSize() > 9:
-                font.setPixelSize(font.pixelSize()-1)
-                metrics = QFontMetricsF(font)
-            x, y = 85, 126 if self.n == 10 else 113
-            half = width/2
-            ribbon = _path([(x-half+6,y-9),(x+half-6,y-9),(x+half,y),
-                            (x+half-6,y+9),(x-half+6,y+9),(x-half,y)])
-            p.fillPath(ribbon, QColor("#1B1E24"))
-            _stroke(p, ribbon, QBrush(QColor(light)), 1)
-            p.setFont(font)
-            p.setPen(QColor(light))
-            p.drawText(QPointF(x-metrics.horizontalAdvance(name)/2,
-                               y+(metrics.ascent()-metrics.descent())/2), name)
+            for index, (kind, start) in enumerate(self.entries):
+                t = now - start
+                if not 0 <= t < reward_duration(kind):
+                    continue
+                p.save()
+                try:
+                    p.translate(index * ROW_STRIDE, 0)
+                    self.paint_reward(p, kind, t)
+                finally:
+                    p.restore()
         finally:
             p.end()
+
+    def paint_reward(self, p, kind, t):
+        if isinstance(kind, int):
+            name, light, dark, size, duration, intro, shine, fade = MEDALS[kind]
+            punch = curve(t, ((0, .79), (intro*.35, 1.14 if kind == 10 else 1.10),
+                              (intro*.73, .97), (intro, 1), (duration-fade, 1),
+                              (duration, .97)))
+        else:
+            name = LABELS[kind][0]
+            light, dark, _ = PALETTES[kind]
+            duration = reward_duration(kind)
+            intro, fade = (420, 500) if kind == "deity" else (220, 400)
+            punch = curve(t, ((0, .80), (intro*.35, 1.12), (intro*.73, .97),
+                              (intro, 1), (duration-fade, 1), (duration, .97)))
+        alpha = curve(t, ((0, 0), (65, 1), (duration-fade, 1), (duration, 0)))
+        p.translate(HUD_WIDTH/2, HUD_HEIGHT/2)
+        p.scale(punch, punch)
+        p.translate(-HUD_WIDTH/2, -HUD_HEIGHT/2)
+        p.setOpacity(alpha)
+        p.save()
+        try:
+            p.translate(85, 65)
+            if isinstance(kind, int):
+                p.scale(size/64, size/64)
+                _medal_face(p, kind, t, intro, shine, light, dark)
+            else:
+                # Same compact face envelope as the existing streak medals.
+                p.scale(.82, .82)
+                paint_special(p, kind, t, alpha)
+        finally:
+            p.restore()
+        font = _font(12)
+        metrics = QFontMetricsF(font)
+        width = max(84, min(132, metrics.horizontalAdvance(name)+22))
+        while metrics.horizontalAdvance(name) > width-14 and font.pixelSize() > 9:
+            font.setPixelSize(font.pixelSize()-1)
+            metrics = QFontMetricsF(font)
+        x, y = 85, 126 if kind == 10 else 113
+        half = width/2
+        ribbon = _path([(x-half+6,y-9),(x+half-6,y-9),(x+half,y),
+                        (x+half-6,y+9),(x-half+6,y+9),(x-half,y)])
+        p.fillPath(ribbon, QColor("#1B1E24"))
+        _stroke(p, ribbon, QBrush(QColor(light)), 1)
+        p.setFont(font)
+        p.setPen(QColor(light))
+        p.drawText(QPointF(x-metrics.horizontalAdvance(name)/2,
+                           y+(metrics.ascent()-metrics.descent())/2), name)
