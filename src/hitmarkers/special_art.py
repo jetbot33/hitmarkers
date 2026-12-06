@@ -11,12 +11,14 @@ PALETTES = {
     "longshot": ("#FFF0C3", "#A48747", "#5A492F"),
     "comeback": ("#FFDAA2", "#C47B48", "#663822"),
     "timeless": ("#EDF8FF", "#91B2C4", "#455D70"),
+    "monumental": ("#FFF4DC", "#D4B776", "#80602B"),
     "deity": ("#FFF1CC", "#D7B57A", "#8867CD"),
 }
 LABELS = {
     "longshot": ("LONGSHOT", "AGAINST THE ODDS"),
     "comeback": ("COMEBACK", "AGAINST ADVERSITY"),
     "timeless": ("TIMELESS", "ENDURING KNOWLEDGE"),
+    "monumental": ("MONUMENTAL", "2-YEAR RETENTION"),
     "deity": ("DEITY", "20-YEAR RETENTION"),
 }
 
@@ -133,9 +135,28 @@ def _paint_deity(p, t, alpha):
     finally:
         p.restore()
 
+_monumental_renderer = None
+
+def monumental_renderer():
+    global _monumental_renderer
+    if _monumental_renderer is None:
+        renderer = QSvgRenderer(str(Path(__file__).with_name("monumental.svg")))
+        if not renderer.isValid():
+            raise ValueError("Invalid packaged Monumental vector")
+        _monumental_renderer = renderer
+    return _monumental_renderer
+
 def paint_special(p, kind, t, alpha):
     if kind == "deity":
         _paint_deity(p, t, alpha)
+        return
+    if kind == "monumental":
+        p.save()
+        try:
+            p.setOpacity(alpha * min(1., t / 90))
+            monumental_renderer().render(p, QRectF(-42,-42,84,84))
+        finally:
+            p.restore()
         return
     colors = PALETTES[kind]
     brush = metal(colors)
