@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 164" width="160" height="164">
+<defs>
+<linearGradient id="gb" x2=".8" y2="1"><stop stop-color="#FFF5D5"/><stop offset=".36" stop-color="#B4843F"/><stop offset=".51" stop-color="#785022"/><stop offset=".69" stop-color="#F4D79D"/><stop offset="1" stop-color="#8D632C"/></linearGradient>
+<linearGradient id="sb" x2="1" y2="1"><stop stop-color="#FAF7FF"/><stop offset=".45" stop-color="#77758D"/><stop offset=".63" stop-color="#F1EFF9"/><stop offset="1" stop-color="#A5A8BE"/></linearGradient>
+<linearGradient id="stepgold" x1=".3" y1="0" x2=".5" y2="1"><stop stop-color="#FFF1CC"/><stop offset=".3" stop-color="#DCC18B"/><stop offset=".65" stop-color="#9B753B"/><stop offset="1" stop-color="#EAD19B"/></linearGradient>
+<linearGradient id="stepsilver" x1=".3" y1="0" x2=".5" y2="1"><stop stop-color="#FFF9EC"/><stop offset=".5" stop-color="#A39F9E"/><stop offset="1" stop-color="#F2E9D6"/></linearGradient>
+</defs>
+<g id="halo"><circle cx="80" cy="75" r="56" fill="#151529" stroke="url(#gb)" stroke-width="5"/>
+<circle cx="80" cy="75" r="50" fill="none" stroke="#8867CD" stroke-width="2"/></g>
+<g id="wings"><g transform="translate(80 0) scale(-1 1)"><path d="M13 103 43 122 65 144 33 137 18 124Z" fill="url(#sb)" stroke="#E7C98E"/>
+<path d="M18 122 44 138 60 150 30 142Z" fill="url(#gb)"/>
+<path d="M43 135 63 146 73 156 53 151Z" fill="url(#sb)"/></g>
+<g transform="translate(80 0) scale(1 1)"><path d="M13 103 43 122 65 144 33 137 18 124Z" fill="url(#sb)" stroke="#E7C98E"/>
+<path d="M18 122 44 138 60 150 30 142Z" fill="url(#gb)"/>
+<path d="M43 135 63 146 73 156 53 151Z" fill="url(#sb)"/></g></g>
+<g id="throne"><path d="M80 5 103 40V110H57V40Z" fill="url(#gb)" stroke="#F5DFAB"/>
+<path d="M80 18 95 44V106H65V44Z" fill="#201932" stroke="#E0BC7A"/>
+<circle cx="80" cy="57" r="16" fill="none" stroke="url(#gb)" stroke-width="3"/></g>
+<g id="star"><path d="M80 17C83 48 86 51 105 57C86 60 83 65 80 104C77 65 74 60 55 57C74 51 77 48 80 17Z" fill="#FFF5D5" stroke="#E5BF7B"/></g>
+<g id="armrests"><g transform="translate(80 0) scale(-1 1)"><path d="M44 55 29 66 29 87 23 95 23 112 43 112 43 91 35 84 35 68Z" fill="url(#gb)" stroke="#F0D19D"/>
+<path d="M31 69 39 62 39 87 29 94 29 106 23 106 23 95 31 84Z" fill="url(#sb)"/>
+<path d="M26 98 39 98 42 132 33 127 25 135Z" fill="#39246E" stroke="#E1BF81"/></g>
+<g transform="translate(80 0) scale(1 1)"><path d="M44 55 29 66 29 87 23 95 23 112 43 112 43 91 35 84 35 68Z" fill="url(#gb)" stroke="#F0D19D"/>
+<path d="M31 69 39 62 39 87 29 94 29 106 23 106 23 95 31 84Z" fill="url(#sb)"/>
+<path d="M26 98 39 98 42 132 33 127 25 135Z" fill="#39246E" stroke="#E1BF81"/></g></g>
+<g id="stairs"><path d="M62 98H98L105 106H55Z" fill="url(#stepgold)" stroke="#F5DBA1" stroke-width="1"/>
+<path d="M55 106H105V112H55Z" fill="#302344" stroke="#C9A566" stroke-width=".8"/>
+<path d="M55 112H105L112 120H48Z" fill="url(#stepgold)" stroke="#F5DBA1" stroke-width="1"/>
+<path d="M48 120H112V126H48Z" fill="#302344" stroke="#C9A566" stroke-width=".8"/>
+<path d="M48 126H112L119 134H41Z" fill="url(#stepsilver)" stroke="#F5DBA1" stroke-width="1"/></g>
+<g id="finial"><path d="M45 134 80 151 115 134 80 143Z" fill="url(#gb)"/>
+<path d="M80 127 89 139 80 155 71 139Z" fill="url(#sb)" stroke="#DAB87C"/>
+<path d="M80 132 85 139 80 149 75 139Z" fill="#8052C9"/></g>
+</svg>
