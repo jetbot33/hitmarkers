@@ -10,6 +10,7 @@ DAY_MS = 86_400_000
 LONGSHOT_MAX = 0.65
 MATURE_DAYS = 21
 TIMELESS_DAYS = 365
+MONUMENTAL_DAYS = 2 * TIMELESS_DAYS
 DEITY_DAYS = 20 * 365
 COMEBACK_LAPSES = 3
 COMEBACK_SUCCESSES = 3
@@ -51,6 +52,8 @@ def qualifies_all(before, current, new_interval):
     retention = None
     if elapsed >= DEITY_DAYS * DAY_MS:
         retention = "deity"
+    elif elapsed >= MONUMENTAL_DAYS * DAY_MS:
+        retention = "monumental"
     elif elapsed >= TIMELESS_DAYS * DAY_MS:
         retention = "timeless"
     return tuple(k for k in (regular, retention) if k is not None)
