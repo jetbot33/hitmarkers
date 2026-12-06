@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+<defs>
+<linearGradient id="trsilver" x2=".8" y2="1"><stop stop-color="#F4F2FF"/><stop offset=".28" stop-color="#B5BDD5"/><stop offset=".5" stop-color="#64708C"/><stop offset=".72" stop-color="#E0E5F4"/><stop offset="1" stop-color="#8997B0"/></linearGradient>
+<linearGradient id="trpurple" x2="0" y2="1"><stop stop-color="#484365"/><stop offset="1" stop-color="#1C2034"/></linearGradient>
+<linearGradient id="trgold2" x2="1" y2="1"><stop stop-color="#FFF1CA"/><stop offset=".5" stop-color="#B39B67"/><stop offset="1" stop-color="#E3C894"/></linearGradient>
+</defs>
+<path d="M60 4 100 27 106 79 60 116 14 79 20 27Z" fill="#1B2230" stroke="url(#trsilver)" stroke-width="3.5"/>
+<path d="M60 12 92 31 98 76 60 105 22 76 28 31Z" fill="url(#trpurple)" stroke="#9BA1BB" stroke-width="1"/>
+<path d="M33 88V55Q33 38 60 20Q87 38 87 55V88H75V55Q75 44 60 33Q45 44 45 55V88Z" fill="url(#trsilver)" stroke="#E0E5F4" stroke-width="1"/>
+<path d="M45 86V56Q45 44 60 33Q75 44 75 56V86Z" fill="#171829" stroke="#B1A2D7" stroke-width="1.5"/>
+<path d="M60 37 64 49 76 53 64 57 60 69 56 57 44 53 56 49Z" fill="url(#trgold2)" stroke="#FFF5D8" stroke-width=".8"/>
+<path d="M54 70H66L70 76H50Z M48 79H72L76 85H44Z M42 88H78L84 94H36Z M33 97H87L94 103H26Z" fill="url(#trsilver)" stroke="#D5DCEB" stroke-width=".7"/>
+<path d="M33 55V85M87 55V85" stroke="#FAFAFF" stroke-width="1" opacity=".8"/>
+<path d="M60 12 65 20 60 27 55 20Z" fill="#EAD7AA"/>
+</svg>
