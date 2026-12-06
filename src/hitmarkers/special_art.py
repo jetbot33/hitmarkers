@@ -1,8 +1,11 @@
 """Compact, original vector special medals. No external assets or audio."""
 from math import cos, sin, pi
 from pathlib import Path
+from xml.etree import ElementTree as ET
+from copy import deepcopy
 from PyQt6.QtSvg import QSvgRenderer
-from aqt.qt import QColor, QBrush, QPen, QPainterPath, QLinearGradient, QPointF, QRectF, Qt
+from aqt.qt import (QColor, QBrush, QPen, QPainterPath, QLinearGradient, QPointF,
+                    QRectF, Qt, QPainter, QImage, QByteArray)
 
 PALETTES = {
     "longshot": ("#FFF0C3", "#A48747", "#5A492F"),
@@ -32,6 +35,8 @@ def metal(colors):
     return QBrush(g)
 
 _deity_renderer = None
+_deity_layers = None
+_deity_mask = None
 
 def deity_renderer():
     """Cache the exact approved SVG; no raster fallback or external resources."""
@@ -43,7 +48,95 @@ def deity_renderer():
         _deity_renderer = renderer
     return _deity_renderer
 
+def _deity_assets():
+    """Preserve the SVG's original group order and view box for assembly."""
+    global _deity_layers, _deity_mask
+    if _deity_layers is None:
+        root = ET.parse(Path(__file__).with_name("deity.svg")).getroot()
+        ns = "{http://www.w3.org/2000/svg}"
+        ET.register_namespace("", ns[1:-1])
+        defs = root.find(ns + "defs")
+        layers = []
+        for child in root:
+            if child.tag != ns + "g":
+                continue
+            layer = ET.Element(root.tag, root.attrib)
+            layer.append(deepcopy(defs))
+            layer.append(deepcopy(child))
+            renderer = QSvgRenderer(QByteArray(ET.tostring(layer)))
+            if not renderer.isValid():
+                raise ValueError("Invalid Deity assembly layer")
+            layers.append((child.attrib["id"], renderer))
+        mask = QImage(320, 328, QImage.Format.Format_ARGB32_Premultiplied)
+        mask.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(mask)
+        try:
+            deity_renderer().render(painter, QRectF(0, 0, 320, 328))
+        finally:
+            painter.end()
+        _deity_layers, _deity_mask = layers, mask
+    return _deity_layers, _deity_mask
+
+def _ease(x):
+    return 1 - (1 - max(0., min(1., x))) ** 3
+
+def _paint_deity(p, t, alpha):
+    rect = QRectF(-41, -42.025, 82, 84.05)
+    p.save()
+    try:
+        p.setOpacity(alpha)
+        if t < 420:
+            layers, _ = _deity_assets()
+            for name, renderer in layers:
+                p.save()
+                try:
+                    if name == "halo":
+                        u = _ease((t-50)/150)
+                        p.scale(.91+.09*u, .91+.09*u)
+                    elif name == "star":
+                        u = _ease((t-130)/105)
+                        # A brief controlled overshoot, then settle.
+                        k = 1 + .12*sin(pi*max(0., min(1., (t-130)/270))) - .18*(1-u)
+                        p.scale(k,k)
+                    elif name in ("stairs", "finial"):
+                        u = _ease((t-135)/190)
+                        p.translate(0, (1-u)*4.5)
+                    else:
+                        u = _ease((t-90)/200)
+                        p.translate(0, (1-u)*2)
+                    p.setOpacity(alpha*u)
+                    if u > 0:
+                        renderer.render(p, rect)
+                finally:
+                    p.restore()
+        else:
+            deity_renderer().render(p, rect)
+        if 460 <= t <= 970:
+            _, mask = _deity_assets()
+            u = (t-460)/510
+            sheen = QImage(mask.size(), QImage.Format.Format_ARGB32_Premultiplied)
+            sheen.fill(Qt.GlobalColor.transparent)
+            q = QPainter(sheen)
+            try:
+                x = -105 + 530*u
+                g = QLinearGradient(x-38, 0, x+38, 0)
+                g.setColorAt(0, QColor(255,249,223,0))
+                g.setColorAt(.5, QColor(255,249,223,220))
+                g.setColorAt(1, QColor(255,249,223,0))
+                q.fillRect(sheen.rect(), QBrush(g))
+                q.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn)
+                q.drawImage(0,0,mask)
+            finally:
+                q.end()
+            p.setOpacity(alpha*.35*sin(pi*u))
+            p.drawImage(rect, sheen)
+    finally:
+        p.restore()
+
 def paint_special(p, kind, t, alpha):
+    if kind == "deity":
+        _paint_deity(p, t, alpha)
+        return
     colors = PALETTES[kind]
     brush = metal(colors)
     u = min(1., max(0., t / 220))
@@ -51,12 +144,6 @@ def paint_special(p, kind, t, alpha):
     p.save()
     p.scale(scale, scale)
     p.setOpacity(alpha * min(1., t / 90))
-    if kind == "deity":
-        try:
-            deity_renderer().render(p, QRectF(-41, -42.025, 82, 84.05))
-        finally:
-            p.restore()
-        return
     if kind == "comeback":
         outer = polygon([(-39,-30),(0,-43),(39,-30),(34,18),(0,43),(-34,18)])
     else:
