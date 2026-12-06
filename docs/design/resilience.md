@@ -1,29 +1,28 @@
-# Resilience — victory-screen-only achievement
+# Resilience — approved victory-screen achievement
 
-Status: user-approved revised philosophy and removal of the shield brace; numerical thresholds below are proposed for review and not yet calibrated against collection data. Supersedes the poor-start/strong-finish rules.
+Status: user approved 2026-12-05. Qualification and fractured steel shield locked for implementation. Supersedes all previous proposed rules, including FSRS difficulty and poor-start/strong-finish criteria. Runtime integration and verification pending.
 
-## Definition
-Complete a substantial, genuinely challenging scheduled review workload with adequate recall. Reward perseverance through difficult material, regardless of whether performance was consistent, improving, or excellent. Never require an initial failure or a minimum number of Again/Hard ratings.
+## Meaning
+Reward determination: the learner experienced repeated genuine setbacks but persevered and completed the mission. Never call this a consolation prize in the UI. Display RESILIENCE — AGAINST ADVERSITY. Optional descriptive copy: Defeat was never an option.
 
-## Proposed qualification (all required)
-- One ordinary completed review mission in the selected deck (or selected parent and its descendants). Do not combine unrelated deck hierarchies or abandoned missions to manufacture eligibility.
-- At least 50 distinct cards genuinely due for normal review, counted once at their first committed attempt within the mission. Include young and mature review cards; exclude new cards, learning/relearning attempts, preview, early/filtered reviews, and duplicate attempts from qualification statistics.
-- At least 40% of all eligible cards must have a native pre-answer FSRS difficulty of 7.0 or higher on the 1–10 scale. This measures the scheduler's estimate of how difficult material is to learn/maintain, not the current probability of recall. Unknown difficulty does not count as difficult; if a meaningful difficulty estimate cannot be established, fail closed. Use native state, not current button choices. For 50 cards, at least 20 difficult cards are required; for 100 cards, at least 40. The proportion is computed over all eligible cards, not merely those with known state.
-- At least 70% first-attempt recall across all eligible distinct review cards. Hard/Good/Easy count as successful; Again does not. No upper bound. No bonus for getting an answer wrong. Typed-answer feedback does not override the native rating.
-- Complete the actual due review workload for the selected deck/parent scope. Snapshot initial eligible due IDs and verify they were answered, rather than hidden through suspension, burial, rescheduling or moving cards. Respect normal scheduling limits and don't force future learning steps. If legitimate completion cannot be verified, fail closed.
-- Reconcile undo using committed revlog identities; remove or recalculate the award if qualifying reviews are undone.
-- One award per top-level deck hierarchy per Anki study day; no retroactive medals, no mid-review notification or progress meter, no changes to grading/scheduling.
+## Approved qualification (all required)
+- At least 10 distinct eligible cards studied in one completed ordinary review mission. New and existing cards are eligible, including difficult new material and returning learners. No FSRS requirement.
+- Count only the first committed eligible attempt of each distinct card in the mission. Again is failure; Hard/Good/Easy are successful native ratings. Subsequent learning/relearning repetitions cannot inflate either numerator or denominator. If an already-learning or relearning card is genuinely scheduled and its first attempt in this mission is eligible, count once. Exclude preview, early/unscheduled filtered reviews, manual reschedules and duplicate attempts.
+- First-attempt success rate at least 50% and strictly below 70%, evaluated without rounding. Use integer comparisons: 2*successes >= total and 10*successes < 7*total. Display rounding must not change eligibility. No separate minimum Again requirement (already implied).
+- Complete the selected deck's legitimate scheduled workload (selected parent includes descendants). Respect normal scheduling limits, do not require future learning steps before they become due, and do not let suspending, burying, rescheduling or moving cards falsely certify completion. Capture eligible workload and reconcile genuine committed reviews; fail closed if completion cannot be established.
+- One award per top-level deck hierarchy per Anki study day. Award at mission completion only; no visible mid-review progress or announcement of qualifying failure rate. Do not combine unrelated missions to manufacture eligibility. Do not modify Anki ratings or scheduling.
+- Undo reconciles the distinct-card ledger and award, including persistent day/deck deduplication. No retroactive awards. Typed-answer partial/typo feedback does not override native review rating.
 
 ## Examples
-- 60 distinct due reviews, 30 difficult, 48 correct, mission completed: qualifies (50% difficult, 80% recall).
-- 60 distinct due reviews, 30 difficult, 60 correct, mission completed: qualifies (100% recall is welcome).
-- 60 distinct due reviews, 30 difficult, 40 correct: does not qualify (66.7% recall).
-- 60 distinct due reviews, 10 difficult, 48 correct: does not qualify (16.7% difficult).
-- 12 very difficult cards, all correct: does not qualify (insufficient workload).
-- 60 qualifying cards but unfinished mission: does not qualify.
-
-## Calibration and limitations
-FSRS difficulty is a model estimate, not proof of subjective struggle. Thresholds (50, 40%, 7.0, 70%) are initial design choices; examine actual distributions and award frequency before treating them as final. The new rule avoids directly rewarding failures or an arbitrary ordering of answers. It may not cover decks without FSRS data; do not invent a difficulty estimate. Any alternate non-FSRS path needs a deliberate design decision. Precision, Comeback, and Perfect Run remain separate achievements; Resilience can coexist with Perfect Run.
+- 5/10 or 6/10 successful and mission completed: qualifies.
+- 7/10 or 4/10: does not qualify.
+- 13/20, 67/100, or 9/13 (69.23%) successful and mission completed: qualifies.
+- 8/15 and mission abandoned: does not qualify.
+- 6/9 successful: insufficient distinct cards.
+- A previously failed card subsequently answered successfully contributes only the first failed attempt to this metric.
 
 ## Art direction
-Preserve the steel shield geometry, metallic gradient and fractured center of the prior design; remove the entire bronze reinforcement, its shadow, seam highlight and rivets. No checkmarks, no brace, no phoenix. Victory-screen tile only. Suggested subtitle: MISSION ENDURED. See new-medal-candidates.html for exact revised vector.
+Approved fractured steel shield with metallic gradient, fractured center, no bronze brace, no checkmark. The exact vector is in new-medal-candidates.html. Victory-screen tile only. Subtitle AGAINST ADVERSITY. No additional artwork changes.
+
+## Implementation note
+Use the future victory-screen/session ledger for reliable mission completion and persistent once-per-day deduplication. Add pure qualification tests for the boundaries, first-attempt handling, undo, and incomplete missions. Deliberately inaccurate ratings can theoretically game any bounded performance award; the reward is deliberately limited to mission completion, and there is no in-review progress indicator encouraging failure. Do not market this as a measure of mastery.
