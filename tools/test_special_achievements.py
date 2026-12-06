@@ -27,12 +27,24 @@ class MedalTests(unittest.TestCase):
         self.assertIsNone(m.qualifies(m.Snapshot(1,21,0,row(1)),row(365),365))
     def test_deity_boundary_and_priority(self):
         b = m.Snapshot(1, 21, 0, row(1), .5)
-        self.assertEqual(m.qualifies(b, row(1 + m.DEITY_DAYS - 1), 30), "timeless")
+        self.assertEqual(m.qualifies(b, row(1 + m.DEITY_DAYS - 1), 30), "monumental")
         for ease in (2, 3, 4):
             self.assertEqual(m.qualifies(b, row(1 + m.DEITY_DAYS, ease), 30), "deity")
         self.assertIsNone(m.qualifies(b, row(1 + m.DEITY_DAYS, 1), 30))
         self.assertIsNone(m.qualifies(b, row(1 + m.DEITY_DAYS, 3, 3), 30))
         self.assertEqual(m.qualifies(b, row(1 + m.DEITY_DAYS + 200), 30), "deity")
+
+    def test_monumental_actual_recall(self):
+        b = m.Snapshot(1, 21, 0, row(1), .5)
+        self.assertEqual(m.qualifies(b, row(1 + m.MONUMENTAL_DAYS - 1), 7300), "timeless")
+        for ease in (2,3,4):
+            self.assertEqual(m.qualifies_all(b, row(1 + m.MONUMENTAL_DAYS, ease), 22),
+                             ("longshot", "monumental"))
+        self.assertEqual(m.qualifies(b, row(1 + m.MONUMENTAL_DAYS + 100), 22), "monumental")
+        for current in (row(1 + m.MONUMENTAL_DAYS,1), row(1 + m.MONUMENTAL_DAYS,3,3),
+                        row(1 + m.MONUMENTAL_DAYS,3,4), row(1 + m.MONUMENTAL_DAYS,3,5)):
+            self.assertEqual(m.qualifies_all(b,current,7300), ())
+        self.assertEqual(m.qualifies(b,row(1+m.DEITY_DAYS),22),"deity")
 
     def test_simultaneous_categories(self):
         b = m.Snapshot(1, 21, 0, row(1), .5)
@@ -103,6 +115,8 @@ class QtTests(unittest.TestCase):
         art_spec=importlib.util.spec_from_file_location("special_art",path.with_name("special_art.py"))
         art=importlib.util.module_from_spec(art_spec)
         art_spec.loader.exec_module(art)
+        self.assertTrue(art.monumental_renderer().isValid())
+        self.assertEqual(art.monumental_renderer().viewBox().width(), 100)
         self.assertTrue(art.deity_renderer().isValid())
         self.assertEqual(art.deity_renderer().viewBox().width(), 160)
         self.assertEqual(art.deity_renderer().viewBox().height(), 164)
