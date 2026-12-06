@@ -72,13 +72,11 @@ _before_answer = None
 _session = Session()
 _medal = None
 _rank_waiting = False
-_special_after_rank = None
 
 
 def _cancel_awards():
-    global _rank_waiting, _special_after_rank
+    global _rank_waiting
     _rank_waiting = False
-    _special_after_rank = None
     _award_timing.cancel()
 
 
@@ -95,11 +93,15 @@ def _medal_finished(effect):
         _medal = None
 
 
-def _show_medal(n, settings):
+def _show_medals(kinds, settings):
     global _medal
-    _clear_medal()
-    if mw is not None and n in MEDALS:
-        _medal = MedalEffect(mw, n, _medal_finished, lambda: achievements._active,
+    if mw is None or not kinds:
+        return
+    if _medal is not None:
+        _medal.size_percent = medal_size_percent(settings)
+        _medal.add_rewards(kinds)
+    else:
+        _medal = MedalEffect(mw, kinds, _medal_finished, lambda: achievements._active,
                              size_percent=medal_size_percent(settings))
         _medal.start()
 
@@ -138,8 +140,7 @@ def _on_operation(changes, handler):
 
 
 def _show_timed_award(kind, synced):
-    global _rank_waiting, _special_after_rank
-    special, _special_after_rank = _special_after_rank, None
+    global _rank_waiting
     _rank_waiting = False
     if mw is None or mw.state != "review":
         return
@@ -147,8 +148,6 @@ def _show_timed_award(kind, synced):
         # An audio-paired award must start now, not wait behind an older HUD.
         clear_achievements()
     show_achievement(mw, kind)
-    if special:
-        show_achievement(mw, special)
 
 
 _award_timing = GraduationTiming(QTimer.singleShot, _show_timed_award)
@@ -180,7 +179,7 @@ def before_answer_card(ease_tuple, reviewer: Reviewer, card: Card):
 
 
 def on_answer_card(reviewer: Reviewer, card: Card, ease: int):
-    global _before_answer, _rank_waiting, _special_after_rank
+    global _before_answer, _rank_waiting
     before, _before_answer = _before_answer, None
     if ease not in _RATING_IMAGES:
         return
@@ -217,16 +216,17 @@ def on_answer_card(reviewer: Reviewer, card: Card, ease: int):
     elif kind in ("prestige", "master", "immortal") and not settings.get("show_prestige", True):
         kind = None
 
-    special = None
+    special = ()
     if committed and ease > 1 and settings.get("show_special_medals", True):
-        special = special_achievements.committed_medal(mw.col, before[7], card, ease, review_id)
+        special = special_achievements.committed_medals(mw.col, before[7], card, ease, review_id)
 
     if committed:
         medal = _session.record(Answer(card.id, ease, kind or "", review_id))
         if ease == 1 or not settings.get("show_medals", True):
-            _clear_medal()
-        elif medal is not None:
-            _show_medal(medal, settings)
+            if _medal is not None:
+                _medal.drop_streak()
+            medal = None
+        _show_medals((medal,) + special if medal is not None else special, settings)
     else:
         # A missing identity cannot safely extend a streak.
         _clear_medal()
@@ -240,22 +240,12 @@ def on_answer_card(reviewer: Reviewer, card: Card, ease: int):
     wait = graduation_wait(audio, config, before[3], card.queue)
     if kind:
         _rank_waiting = True
-        if special:
-            _special_after_rank = special
         _award_timing.start_reward(kind, audio, before[4], wait, config,
                                    before[3], card.queue)
     elif wait is not None:
         # A newer graduation sound with visuals disabled must not be matched
         # to a previous pending visual.
-        special = special or _special_after_rank
         _cancel_awards()
-        if special:
-            show_achievement(mw, special)
-    elif special:
-        if _rank_waiting:
-            _special_after_rank = special
-        else:
-            show_achievement(mw, special)
 
 
 def on_state_change(new_state, old_state):
