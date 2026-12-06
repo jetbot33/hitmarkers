@@ -31,30 +31,34 @@ class Snapshot:
     retrievability: float | None = None
     recovery: tuple[Review, ...] = ()
 
-def qualifies(before, current, new_interval):
-    """Return one medal for a committed normal review, or None.
-
-    Deity > Timeless > Comeback > Longshot resolves coincident awards.
-    Hard is a successful recall, consistent with Anki/Hitmarkers.
-    """
+def qualifies_all(before, current, new_interval):
+    """At most one regular medal and one highest retention medal per review."""
     if before is None or current.kind != 1 or current.ease not in (2, 3, 4):
-        return None
+        return ()
     elapsed = current.id - before.previous.id
     if elapsed < DAY_MS:
-        return None
-    if elapsed >= DEITY_DAYS * DAY_MS:
-        return "deity"
-    if elapsed >= TIMELESS_DAYS * DAY_MS:
-        return "timeless"
+        return ()
+    regular = None
     if (before.lapses >= COMEBACK_LAPSES
             and before.interval < MATURE_DAYS <= new_interval
             and comeback(before.recovery, current)):
-        return "comeback"
-    r = before.retrievability
-    if (before.interval >= MATURE_DAYS and r is not None
-            and isfinite(r) and 0 <= r <= LONGSHOT_MAX):
-        return "longshot"
-    return None
+        regular = "comeback"
+    else:
+        r = before.retrievability
+        if (before.interval >= MATURE_DAYS and r is not None
+                and isfinite(r) and 0 <= r <= LONGSHOT_MAX):
+            regular = "longshot"
+    retention = None
+    if elapsed >= DEITY_DAYS * DAY_MS:
+        retention = "deity"
+    elif elapsed >= TIMELESS_DAYS * DAY_MS:
+        retention = "timeless"
+    return tuple(k for k in (regular, retention) if k is not None)
+
+def qualifies(before, current, new_interval):
+    """Legacy single-award caller receives the highest priority reward."""
+    awards = qualifies_all(before, current, new_interval)
+    return awards[-1] if awards else None
 
 def comeback(history, current):
     """At least three distinct, day-separated normal recalls after a lapse.
@@ -124,17 +128,22 @@ def capture(col, card):
     except Exception:
         return None
 
-def committed_medal(col, before, card, ease, review_id):
+def committed_medals(col, before, card, ease, review_id):
     """Verify the native answer row exists; never write collection data."""
     try:
         if (before is None or before.cid != card.id or card.type != 2
                 or card.queue != 2 or not review_id or review_id <= before.previous.id):
-            return None
+            return ()
         raw = col.db.first(
             "select id,ease,type,ivl from revlog where id=? and cid=?",
             review_id, card.id)
         if not raw or raw[1] != ease:
-            return None
-        return qualifies(before, Review(*raw), int(card.ivl))
+            return ()
+        return qualifies_all(before, Review(*raw), int(card.ivl))
     except Exception:
-        return None
+        return ()
+
+
+def committed_medal(col, before, card, ease, review_id):
+    awards = committed_medals(col, before, card, ease, review_id)
+    return awards[-1] if awards else None
