@@ -10,6 +10,7 @@ DAY_MS = 86_400_000
 LONGSHOT_MAX = 0.65
 MATURE_DAYS = 21
 TIMELESS_DAYS = 365
+DEITY_DAYS = 20 * 365
 COMEBACK_LAPSES = 3
 COMEBACK_SUCCESSES = 3
 HISTORY_LIMIT = 64
@@ -33,7 +34,7 @@ class Snapshot:
 def qualifies(before, current, new_interval):
     """Return one medal for a committed normal review, or None.
 
-    Timeless > Comeback > Longshot resolves coincident awards.
+    Deity > Timeless > Comeback > Longshot resolves coincident awards.
     Hard is a successful recall, consistent with Anki/Hitmarkers.
     """
     if before is None or current.kind != 1 or current.ease not in (2, 3, 4):
@@ -41,6 +42,8 @@ def qualifies(before, current, new_interval):
     elapsed = current.id - before.previous.id
     if elapsed < DAY_MS:
         return None
+    if elapsed >= DEITY_DAYS * DAY_MS:
+        return "deity"
     if elapsed >= TIMELESS_DAYS * DAY_MS:
         return "timeless"
     if (before.lapses >= COMEBACK_LAPSES
