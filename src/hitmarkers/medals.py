@@ -43,7 +43,7 @@ from .achievements import _path, _stroke
 from .streaks import MEDALS
 from .special_art import LABELS, PALETTES, paint_special
 from .legend_schedule import static_legend, ACTIVE_MS
-from .legend_motion import smooth
+from .legend_motion import ribbon
 
 HUD_WIDTH, HUD_HEIGHT = 170, 160
 ROW_STRIDE = 152
@@ -338,7 +338,11 @@ class MedalEffect(QWidget):
         finally:
             p.restore()
         if kind == "monumental":
-            p.setOpacity(alpha * smooth((t-890)/270))
+            title_alpha, title_scale, title_y = ribbon(t)
+            p.setOpacity(alpha * title_alpha)
+            p.translate(85, 113 + title_y)
+            p.scale(title_scale, title_scale)
+            p.translate(-85, -113)
         font = _font(12)
         metrics = QFontMetricsF(font)
         width = max(84, min(132, metrics.horizontalAdvance(name)+22))

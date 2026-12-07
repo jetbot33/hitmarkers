@@ -33,8 +33,19 @@ class LegendTests(unittest.TestCase):
             self.assertEqual((img.width(),img.height()),(int(rect.width()),int(rect.height())))
             for i in range(481):
                 pose=motion.part_pose(part,i*1000/120)
-                self.assertTrue(all(map(math.isfinite,pose)));self.assertTrue(0<=pose[-1]<=1)
-            self.assertEqual(motion.part_pose(part,part['end']),(0,0,0,1,1))
+                if pose is not None:
+                    self.assertTrue(all(map(math.isfinite,pose)));self.assertTrue(0<=pose[4]<=1)
+            settled=motion.part_pose(part,motion.LOCK)
+            self.assertEqual(settled[:5],(0,0,0,1,1))
+        by_id={part['id']:part for part,_,_ in layers}
+        for i in range(481):
+            t=i*1000/120
+            self.assertEqual(motion.part_pose(by_id['part-A-1'],t),motion.part_pose(by_id['part-A-3'],t))
+        for key,spec in motion.METAL.items():
+            start=spec[0]*motion.APPROACH_RATIO
+            positions=[motion.approach(start+(motion.LOCK-start)*i/240,start) for i in range(241)]
+            self.assertTrue(all(a>=b for a,b in zip(positions,positions[1:])))
+        self.assertEqual(motion.impact(motion.LOCK+motion.RECOIL),(1,1,0))
     def test_native_frames(self):
         def frame(t,dpr):
             img=QtGui.QImage(180*dpr,180*dpr,QtGui.QImage.Format.Format_ARGB32_Premultiplied)
@@ -45,21 +56,21 @@ class LegendTests(unittest.TestCase):
             finally:p.end()
             return img
         for dpr in (1,2):
-            for t in (0,32,90,180,420,700,1019,1020,1021,1100,1260,1400,1660,1700,2200,3499,3999):
+            for t in (0,32,90,180,420,700,1159,1160,1161,1212,1310,1455,1540,1800,2050,2200,3499,3999):
                 image=frame(t,dpr)
-                if t>=1020:self.assertGreater(image.pixelColor(90*dpr,90*dpr).alpha(),0)
-            self.assertEqual(frame(1700,dpr),frame(3499,dpr))
+                if t>=motion.LOCK:self.assertGreater(image.pixelColor(90*dpr,90*dpr).alpha(),0)
+            self.assertEqual(frame(motion.HOLD_START,dpr),frame(3499,dpr))
     def test_widget_hold_overlap_and_exit(self):
         parent=QtWidgets.QWidget();parent.resize(1200,700);parent.show()
         finished=[];effect=medals.MedalEffect(parent,('monumental',),finished.append,lambda:None)
         effect.clock=Clock();effect.start();effect.timer.stop()
         def at(t):effect.clock.value=t;effect.tick()
-        at(1700);self.assertEqual(effect.timer.interval(),32)
+        at(motion.HOLD_START);self.assertEqual(effect.timer.interval(),32)
         at(3499);self.assertEqual(effect.timer.interval(),1)
         at(3500);self.assertEqual(effect.timer.interval(),8)
         at(4000);self.assertEqual(finished,[effect]);self.assertFalse(effect.isVisible())
         finished=[];effect=medals.MedalEffect(parent,('monumental',),finished.append,lambda:None)
-        effect.clock=Clock();effect.start();effect.timer.stop();at(1800)
+        effect.clock=Clock();effect.start();effect.timer.stop();at(motion.HOLD_START+100)
         effect.add_rewards((10,));self.assertEqual(effect.timer.interval(),8)
         self.assertEqual(len(effect.entries),2)
         effect.drop_streak();self.assertEqual(effect.timer.interval(),32)

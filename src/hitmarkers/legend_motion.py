@@ -1,34 +1,84 @@
-"""Pure timeline for Worldbreaker. Milliseconds; no Qt dependency."""
-from math import sin, pi, cos
+"""Worldbreaker V9 motion, pure timeline (milliseconds), matching the approved V8 geometry.
+The whole approach is 3.33% shorter; post-contact effects keep their durations.
+"""
+from math import sin, pi
+
+LOCK = 1160
+RECOIL = 295
+SHINE_START = 1540
+SHINE_END = 2050
+HOLD_START = SHINE_END
+FADE_START = 3500
+DURATION = 4000
+APPROACH_RATIO = LOCK / 1200
+# Original V8 sword transforms. Guard and ruby deliberately share origin and motion.
+METAL = {
+    'part-A-4': (536,0,166,0,1,220.81,311.98),
+    'part-A-2': (618,0,-160,0,1,218.81,66.68),
+    'part-A-3': (745,0,-88,0,1,218.87,188.81),
+    'part-A-1': (745,0,-88,0,1,218.87,188.81),
+    'part-A-0': (691,0,153,0,1,222,401.11),
+}
+FRAME = {
+    'part-A-8': (0,340,132,14,24,.98),
+    'part-A-7': (14,340,-132,14,-24,.98),
+    'part-A-6': (115,475,86,54,16,.98),
+    'part-A-5': (138,490,-86,54,-16,.98),
+}
 
 def clamp(v): return max(0., min(1., v))
 def smooth(v):
-    v=clamp(v);return v*v*(3-2*v)
+    v=clamp(v); return v*v*(3-2*v)
+def envelope(d,attack,decay):
+    if d<0 or d>=attack+decay:return 0.
+    return smooth(d/attack) if d<attack else (1-(d-attack)/decay)**2
+
+def approach(t,start):
+    q=clamp((t-start)/(LOCK-start))
+    return 1-(.78*q+.22*q*q)
+
 def part_pose(part,t):
-    q=clamp((t-part['start'])/(part['end']-part['start']))
-    # C2-continuous arrival, with a small controlled overshoot and zero terminal velocity.
-    z=q*q*q*(10+q*(-15+6*q))
-    if q>.66: z+=part['overshoot']*sin(pi*(q-.66)/.34)**2
-    v=1-z
-    return (part['dx']*v,part['dy']*v,part['angle']*v,1+(part['scale']-1)*v,smooth(q/.18))
+    """Return None before arrival, otherwise dx,dy,angle,scale,opacity,cx,cy."""
+    key=part['id']
+    if key in METAL:
+        start,dx,dy,angle,scale,cx,cy=METAL[key]
+        tv=t/APPROACH_RATIO
+        if tv<start:return None
+        q=clamp((tv-start)/(1200-start)); v=1-(.78*q+.22*q*q)
+        return dx*v,dy*v,angle*v,1+(scale-1)*v,smooth((tv-start)/50),cx,cy
+    start,contact,dx,dy,angle,scale=FRAME[key]
+    tv=t/(APPROACH_RATIO*1.18*1200/1320)
+    if tv<start:return None
+    fabric=key in ('part-A-6','part-A-5')
+    q=clamp((tv-start)/(contact-start))
+    if tv<contact:v=1-(smooth(q) if fabric else q*q*(.52+.48*q))
+    else:
+        u=clamp((tv-contact)/(122 if fabric else 120))
+        v=-(.035 if fabric else .065)*sin(3*pi*u)*(1-u)**2
+    return dx*v,dy*v,angle*v,1+(scale-1)*v,smooth(q/.13),part['cx'],part['cy']
+
+def interpolate(t,frames):
+    if t<=frames[0][0]:return frames[0][1]
+    for (a,x),(b,y) in zip(frames,frames[1:]):
+        if t<=b:return x+(y-x)*smooth((t-a)/(b-a))
+    return frames[-1][1]
+
+_X=((0,1),(17,1.055),(55,1.205),(105,1.135),(165,.966),(228,1.025),(310,1))
+_Y=((0,1),(17,.955),(55,1.18),(105,1.12),(165,.97),(228,1.018),(310,1))
+_OFFSET=((0,0),(17,12),(55,-8),(105,-3),(165,4),(228,-1),(310,0))
+
 def impact(t):
-    q=clamp((t-1020)/240)
-    return 1+.055*sin(pi*q)**2-.009*sin(2*pi*q)**2*q
+    d=(t-LOCK)*310/RECOIL
+    laurel=.036*envelope(t/APPROACH_RATIO-401.2*1200/1320,20,115)
+    return interpolate(d,_X)+laurel,interpolate(d,_Y)+laurel,interpolate(d,_OFFSET)
 
-def alpha(t):return 1-smooth((t-3500)/500)
+def alpha(t):return 1-smooth((t-FADE_START)/(DURATION-FADE_START))
 def sheen(t):
-    q=clamp((t-1120)/540)
-    return (-160+755*q,.56*sin(pi*q)**2)
+    q=clamp((t-SHINE_START)/(SHINE_END-SHINE_START))
+    return -160+755*q,.88*sin(pi*q)**2
 
-def next_boundary(t):
-    """During static hold the owner can schedule one wakeup instead of repainting."""
-    return 3500 if 1700<=t<3500 else None
+def ribbon(t):
+    q=clamp((t-LOCK)/245)
+    return smooth(q/.20),.76+.24*(1-(1-q)**3)+.13*envelope(t-LOCK-28,26,132),9*(1-q)
 
-# deterministic, limited particles. angle, distance, lifetime, size
-SPARKS=tuple((a*pi/180,d,l,s) for a,d,l,s in [(-145,83,220,2.1),(-118,68,185,1.7),(-63,94,240,2.3),(-29,76,190,1.6),(22,62,210,1.8),(143,66,215,1.7)])
-def particles(t):
-    for a,d,l,s in SPARKS:
-        q=(t-1020)/l
-        if 0<=q<1:
-            u=1-(1-q)**2
-            yield (219+cos(a)*d*u,178+sin(a)*d*u+14*q*q,s*(1-.6*q),smooth(q/.10)*(1-q)**2)
+def next_boundary(t):return FADE_START if HOLD_START<=t<FADE_START else None

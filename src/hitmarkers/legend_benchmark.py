@@ -7,6 +7,7 @@ from aqt import mw
 from aqt.qt import QTimer
 from .medals import MedalEffect, reward_duration
 from .legend_native import warmup, cache_metrics
+from .legend_motion import HOLD_START
 _active=None
 _running=False
 
@@ -44,9 +45,9 @@ def run(repeats=3):
     def finish(effect,label):
         global _active
         # Do not include intentional static holds, stagger gaps or exit in active assembly FPS.
-        rows=effect.samples; active=[r for r in rows if 0<=r[0]<(1800 if label=='OVERLAP' else 1700 if label=='LEGEND' else 1000)]
+        rows=effect.samples; active=[r for r in rows if 0<=r[0]<(HOLD_START+100 if label=='OVERLAP' else HOLD_START if label=='LEGEND' else 1000)]
         intervals=[(b[1]-a[1])/1e6 for a,b in zip(active,active[1:])]
-        hold=sum(1 for t,_,_ in rows if 1750<=t<3450) if label=='LEGEND' else None
+        hold=sum(1 for t,_,_ in rows if HOLD_START+50<=t<3450) if label=='LEGEND' else None
         report['cases'].append({'case':label,'first_paint_latency_ms':round((rows[0][1]-effect.trigger_ns)/1e6,3) if rows else None,'paint_work':stats([r[2] for r in active]),'active_paint_intervals':stats(intervals),'all_paint_work':stats([r[2] for r in rows]),'static_hold_paints':hold})
         _active=None
         QTimer.singleShot(250,next_case)

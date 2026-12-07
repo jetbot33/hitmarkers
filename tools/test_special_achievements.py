@@ -132,7 +132,7 @@ class QtTests(unittest.TestCase):
                     art.paint_special(p,kind,t,1.)
                 finally:
                     p.end()
-                if t>=90 and (kind != "monumental" or t>=1020):
+                if t>=90 and (kind != "monumental" or t>=1160):
                     self.assertGreater(image.pixelColor(60,60).alpha(),0)
 
     def test_native_row_slots(self):
