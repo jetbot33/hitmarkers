@@ -45,6 +45,15 @@ class LegendTests(unittest.TestCase):
             start=spec[0]*motion.APPROACH_RATIO
             positions=[motion.approach(start+(motion.LOCK-start)*i/240,start) for i in range(241)]
             self.assertTrue(all(a>=b for a,b in zip(positions,positions[1:])))
+            speed=[a-b for a,b in zip(positions,positions[1:])]
+            self.assertTrue(all(b+1e-10>=a for a,b in zip(speed,speed[1:])))
+            self.assertAlmostEqual(positions[-1],0)
+        rings=[motion.ring_pose(d) for d in range(401)]
+        for j in (0,1):
+            for axis in (0,1):
+                self.assertTrue(all(b[j][axis]+1e-10>=a[j][axis] for a,b in zip(rings,rings[1:])))
+        self.assertEqual(rings[-1][0][:2],(286,202))
+        self.assertEqual(rings[-1][1][:2],(308,216))
         self.assertEqual(motion.impact(motion.LOCK+motion.RECOIL),(1,1,0))
     def test_native_frames(self):
         def frame(t,dpr):
@@ -56,7 +65,7 @@ class LegendTests(unittest.TestCase):
             finally:p.end()
             return img
         for dpr in (1,2):
-            for t in (0,32,90,180,420,700,1159,1160,1161,1212,1310,1455,1540,1800,2050,2200,3499,3999):
+            for t in (0,32,90,180,420,700,999,1000,1001,1055,1200,1280,1295,1380,1400,1800,1890,2200,3499,3999):
                 image=frame(t,dpr)
                 if t>=motion.LOCK:self.assertGreater(image.pixelColor(90*dpr,90*dpr).alpha(),0)
             self.assertEqual(frame(motion.HOLD_START,dpr),frame(3499,dpr))

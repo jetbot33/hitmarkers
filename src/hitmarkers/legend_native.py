@@ -1,10 +1,10 @@
-"""Native cached Worldbreaker V9; existing HUD owns layout, alpha, title and timer."""
+"""Native cached Worldbreaker V10; existing HUD owns layout, alpha, title and timer."""
 from pathlib import Path
 import json, logging
 from math import sin, cos
 from time import perf_counter_ns
 from aqt.qt import (QImage,QPainter,QLinearGradient,QRadialGradient,QColor,QBrush,QPen,QRectF,QPointF,Qt)
-from .legend_motion import (LOCK,SHINE_START,SHINE_END,DURATION,APPROACH_RATIO,clamp,smooth,part_pose,impact,sheen,envelope)
+from .legend_motion import (LOCK,SHINE_START,SHINE_END,DURATION,APPROACH_RATIO,clamp,smooth,part_pose,impact,sheen,envelope,ring_pose)
 ASSETS=Path(__file__).with_name('legend_assets')
 _cache=None
 _failed=False
@@ -45,12 +45,6 @@ def _burst(p,t,alpha):
     p.save()
     try:
         p.translate(219,189);p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setOpacity(alpha*.86*attack*fall);p.setPen(QPen(QColor('#ffe1a0'),5*(1-.65*q)))
-        p.drawEllipse(QPointF(0,0),16+166*travel,12+109*travel)
-        if d>=26:
-            u=clamp((d-26)/250);v=1-(1-u)**2
-            p.setOpacity(alpha*.37*smooth((d-26)/14)*(1-u)**2);p.setPen(QPen(QColor('#ffe1a0'),1.7))
-            p.drawEllipse(QPointF(0,0),23+181*v,16+124*v)
         f=envelope(d,9,85)
         if f>0:
             p.setOpacity(alpha*.90*f);g=QRadialGradient(QPointF(0,0),66)
@@ -62,6 +56,18 @@ def _burst(p,t,alpha):
             rad=dist*travel;tail=max(0,rad-(18+25*(1-q)));dy=18*q*q
             pen=QPen(QColor(color),3.2*(1-.6*q));pen.setCapStyle(Qt.PenCapStyle.RoundCap);p.setPen(pen)
             p.drawLine(QPointF(x*tail,y*tail+dy),QPointF(x*rad,y*rad+dy))
+    finally:p.restore()
+
+def _rings(p,t,alpha):
+    d=t-LOCK
+    if not 0<=d<400:return
+    p.save()
+    try:
+        p.translate(219,189);p.setBrush(Qt.BrushStyle.NoBrush)
+        for rx,ry,opacity,width in ring_pose(d):
+            if opacity<=0:continue
+            p.setOpacity(alpha*opacity);p.setPen(QPen(QColor('#ffe1a0'),width))
+            p.drawEllipse(QPointF(0,0),rx,ry)
     finally:p.restore()
 
 def paint_legend(p,t):
@@ -92,4 +98,11 @@ def paint_legend(p,t):
                 rp.fillRect(reflection.rect(),QBrush(g));rp.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn);rp.drawImage(0,0,mask)
             finally:rp.end()
             p.setOpacity(base_alpha*a);p.drawImage(QPointF(0,0),reflection)
+        if LOCK<=t<LOCK+400:
+            # Undo only the recoil transform: pressure fronts propagate in the HUD frame.
+            p.save()
+            try:
+                p.translate(217.5,227.5);p.scale(1/kx,1/ky);p.translate(0,-y);p.translate(-217.5,-227.5)
+                _rings(p,t,base_alpha)
+            finally:p.restore()
     finally:p.restore()

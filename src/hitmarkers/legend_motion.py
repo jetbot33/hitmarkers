@@ -1,16 +1,14 @@
-"""Worldbreaker V9 motion, pure timeline (milliseconds), matching the approved V8 geometry.
-The whole approach is 3.33% shorter; post-contact effects keep their durations.
-"""
+"""Worldbreaker V10: preserve V9 outer-frame timing, accelerate sword into contact."""
 from math import sin, pi
 
-LOCK = 1160
+LOCK = 1000
 RECOIL = 295
-SHINE_START = 1540
-SHINE_END = 2050
+SHINE_START = 1380
+SHINE_END = 1890
 HOLD_START = SHINE_END
 FADE_START = 3500
 DURATION = 4000
-APPROACH_RATIO = LOCK / 1200
+APPROACH_RATIO = 1160 / 1200  # V9 outer-frame and sword launch timing
 # Original V8 sword transforms. Guard and ruby deliberately share origin and motion.
 METAL = {
     'part-A-4': (536,0,166,0,1,220.81,311.98),
@@ -35,17 +33,17 @@ def envelope(d,attack,decay):
 
 def approach(t,start):
     q=clamp((t-start)/(LOCK-start))
-    return 1-(.78*q+.22*q*q)
+    return 1-(.42*q+.58*q*q)
 
 def part_pose(part,t):
     """Return None before arrival, otherwise dx,dy,angle,scale,opacity,cx,cy."""
     key=part['id']
     if key in METAL:
         start,dx,dy,angle,scale,cx,cy=METAL[key]
-        tv=t/APPROACH_RATIO
-        if tv<start:return None
-        q=clamp((tv-start)/(1200-start)); v=1-(.78*q+.22*q*q)
-        return dx*v,dy*v,angle*v,1+(scale-1)*v,smooth((tv-start)/50),cx,cy
+        start*=APPROACH_RATIO
+        if t<start:return None
+        v=approach(t,start)
+        return dx*v,dy*v,angle*v,1+(scale-1)*v,smooth((t-start)/48),cx,cy
     start,contact,dx,dy,angle,scale=FRAME[key]
     tv=t/(APPROACH_RATIO*1.18*1200/1320)
     if tv<start:return None
@@ -80,5 +78,12 @@ def sheen(t):
 def ribbon(t):
     q=clamp((t-LOCK)/245)
     return smooth(q/.20),.76+.24*(1-(1-q)**3)+.13*envelope(t-LOCK-28,26,132),9*(1-q)
+
+def ring_pose(d):
+    """Two independently expanding pressure fronts, in master-art coordinates."""
+    q=clamp(d/400); u=clamp((d-26)/360)
+    v=1-(1-q)**2.6; w=1-(1-u)**2.3
+    return ((16+270*v,12+190*v,.86*smooth(d/10)*(1-q)**1.5,5*(1-.65*q)),
+            (23+285*w,16+200*w,.37*smooth((d-26)/14)*(1-u)**1.5,1.7))
 
 def next_boundary(t):return FADE_START if HOLD_START<=t<FADE_START else None
