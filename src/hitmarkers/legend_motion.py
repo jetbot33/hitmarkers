@@ -1,10 +1,10 @@
-"""Worldbreaker V11: preserve initial sword velocity, increase acceleration, circular pressure fronts."""
+"""Worldbreaker V12: V11 assembly and circular shockwaves, delayed metallic shimmer."""
 from math import sin, pi
 
 LOCK = 960
 RECOIL = 295
-SHINE_START = 1340
-SHINE_END = 1850
+SHINE_START = 1640
+SHINE_END = 2150
 HOLD_START = SHINE_END
 FADE_START = 3500
 DURATION = 4000

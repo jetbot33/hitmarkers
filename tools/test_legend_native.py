@@ -72,10 +72,14 @@ class LegendTests(unittest.TestCase):
             finally:p.end()
             return img
         for dpr in (1,2):
-            for t in (0,32,90,180,420,700,959,960,961,1015,1160,1240,1255,1340,1360,1800,1850,2200,3499,3999):
+            for t in (0,32,90,180,420,700,959,960,961,1015,1160,1240,1255,1340,1360,1500,1640,1800,2150,2200,3499,3999):
                 image=frame(t,dpr)
                 if t>=motion.LOCK:self.assertGreater(image.pixelColor(90*dpr,90*dpr).alpha(),0)
             self.assertEqual(frame(motion.HOLD_START,dpr),frame(3499,dpr))
+            self.assertEqual(frame(motion.LOCK+400,dpr),frame(motion.SHINE_START,dpr))
+            self.assertEqual(frame(1500,dpr),frame(motion.SHINE_START,dpr))
+        self.assertEqual(motion.SHINE_START,1640)
+        self.assertEqual(motion.SHINE_END-motion.SHINE_START,510)
     def test_widget_hold_overlap_and_exit(self):
         parent=QtWidgets.QWidget();parent.resize(1200,700);parent.show()
         finished=[];effect=medals.MedalEffect(parent,('monumental',),finished.append,lambda:None)
