@@ -30,6 +30,8 @@
 # Any modifications to this file must keep this entire header intact.
 
 from aqt import mw
+from aqt.qt import QTimer
+from .legend_native import preload as preload_legend
 
 from .reviewer import hook_into_reviewer
 from .settings import open_settings
@@ -40,3 +42,4 @@ hook_into_reviewer()
 if mw is not None:
     mw.addonManager.setConfigAction(__name__, open_settings)
     install_audio_preview(mw)
+    QTimer.singleShot(0, preload_legend)

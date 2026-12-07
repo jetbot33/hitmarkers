@@ -112,9 +112,11 @@ class QtTests(unittest.TestCase):
         sys.modules["aqt"]=aqt
         sys.modules["aqt.qt"]=qt
         app=QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-        art_spec=importlib.util.spec_from_file_location("special_art",path.with_name("special_art.py"))
-        art=importlib.util.module_from_spec(art_spec)
-        art_spec.loader.exec_module(art)
+        package=types.ModuleType("_hm_vector_test")
+        package.__path__=[str(path.parent)]
+        sys.modules[package.__name__]=package
+        from importlib import import_module
+        art=import_module(package.__name__+".special_art")
         self.assertTrue(art.monumental_renderer().isValid())
         self.assertEqual(art.monumental_renderer().viewBox().width(), 100)
         self.assertTrue(art.deity_renderer().isValid())
@@ -130,7 +132,7 @@ class QtTests(unittest.TestCase):
                     art.paint_special(p,kind,t,1.)
                 finally:
                     p.end()
-                if t>=90:
+                if t>=90 and (kind != "monumental" or t>=1020):
                     self.assertGreater(image.pixelColor(60,60).alpha(),0)
 
     def test_native_row_slots(self):

@@ -42,6 +42,8 @@ from aqt.qt import (
 from .achievements import _path, _stroke
 from .streaks import MEDALS
 from .special_art import LABELS, PALETTES, paint_special
+from .legend_schedule import static_legend, ACTIVE_MS
+from .legend_motion import smooth
 
 HUD_WIDTH, HUD_HEIGHT = 170, 160
 ROW_STRIDE = 152
@@ -198,7 +200,8 @@ class MedalEffect(QWidget):
         self.clock = QElapsedTimer()
         self.timer = QTimer(self)
         self.timer.setTimerType(Qt.TimerType.PreciseTimer)
-        self.timer.setInterval(8)
+        self.timer.setInterval(ACTIVE_MS)
+        self._legend_hold_signature = None
         self.timer.timeout.connect(self.tick)
 
     def _reset_duration(self):
@@ -258,11 +261,24 @@ class MedalEffect(QWidget):
             self.stop()
             self.finished(self)
             return
+        now = self.clock.elapsed()
+        hold = static_legend(self.entries, now, reward_duration)
+        # Keep a low-frequency geometry/award poll during LEGEND's static hold.
+        # A simultaneous active or future reward restores the original cadence.
+        interval = hold[2] if hold else ACTIVE_MS
+        if self.timer.interval() != interval:
+            self.timer.setInterval(interval)
         visible = self.position()
+        previously_visible = self.isVisible()
         self.setVisible(visible)
         if visible:
             self.raise_()
-            self.update()
+            signature = (hold[:2], tuple(self.entries), self.geometry().getRect(), self.hud_scale) if hold else None
+            if signature is None or not previously_visible or signature != self._legend_hold_signature:
+                self.update()
+            self._legend_hold_signature = signature
+        else:
+            self._legend_hold_signature = None
 
     def paintEvent(self, event):
         if not self.clock.isValid():
@@ -297,8 +313,13 @@ class MedalEffect(QWidget):
             light, dark, _ = PALETTES[kind]
             duration = reward_duration(kind)
             intro, fade = (420, 500) if kind == "deity" else (220, 400)
-            punch = curve(t, ((0, .80), (intro*.35, 1.12), (intro*.73, .97),
-                              (intro, 1), (duration-fade, 1), (duration, .97)))
+            if kind == "monumental":
+                # Worldbreaker owns its own assembly/recoil; avoid double punch.
+                fade = 500
+                punch = 1.0
+            else:
+                punch = curve(t, ((0, .80), (intro*.35, 1.12), (intro*.73, .97),
+                                  (intro, 1), (duration-fade, 1), (duration, .97)))
         alpha = curve(t, ((0, 0), (65, 1), (duration-fade, 1), (duration, 0)))
         p.translate(HUD_WIDTH/2, HUD_HEIGHT/2)
         p.scale(punch, punch)
@@ -316,6 +337,8 @@ class MedalEffect(QWidget):
                 paint_special(p, kind, t, alpha)
         finally:
             p.restore()
+        if kind == "monumental":
+            p.setOpacity(alpha * smooth((t-890)/270))
         font = _font(12)
         metrics = QFontMetricsF(font)
         width = max(84, min(132, metrics.horizontalAdvance(name)+22))

@@ -1,5 +1,6 @@
 """Compact, original vector special medals. No external assets or audio."""
 from math import cos, sin, pi
+from .legend_native import paint_legend
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from copy import deepcopy
@@ -18,7 +19,7 @@ LABELS = {
     "longshot": ("LONGSHOT", "AGAINST THE ODDS"),
     "comeback": ("COMEBACK", "AGAINST ADVERSITY"),
     "timeless": ("TIMELESS", "ENDURING KNOWLEDGE"),
-    "monumental": ("MONUMENTAL", "2-YEAR RETENTION"),
+    "monumental": ("LEGEND", "2-YEAR RETENTION"),
     "deity": ("DEITY", "20-YEAR RETENTION"),
 }
 
@@ -151,12 +152,8 @@ def paint_special(p, kind, t, alpha):
         _paint_deity(p, t, alpha)
         return
     if kind == "monumental":
-        p.save()
-        try:
-            p.setOpacity(alpha * min(1., t / 90))
-            monumental_renderer().render(p, QRectF(-42,-42,84,84))
-        finally:
-            p.restore()
+        # Keep the persisted 2-year key, change presentation only.
+        paint_legend(p, t)
         return
     colors = PALETTES[kind]
     brush = metal(colors)

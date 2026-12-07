@@ -1,0 +1,206 @@
+{
+  "w": 435,
+  "h": 455,
+  "parts": [
+    {
+      "id": "part-A-8",
+      "name": "Right laurel",
+      "dx": 94,
+      "dy": 25,
+      "angle": 17,
+      "start": 0,
+      "end": 405,
+      "scale": 0.92,
+      "cx": 353.99,
+      "cy": 210.27,
+      "clip": "partclip-A-8",
+      "file": "part-A-8.png",
+      "box": [
+        219,
+        72,
+        427,
+        450
+      ],
+      "overshoot": 0.032
+    },
+    {
+      "id": "part-A-7",
+      "name": "Left laurel",
+      "dx": -94,
+      "dy": 25,
+      "angle": -17,
+      "start": 24,
+      "end": 420,
+      "scale": 0.92,
+      "cx": 81.37,
+      "cy": 211.9,
+      "clip": "partclip-A-7",
+      "file": "part-A-7.png",
+      "box": [
+        10,
+        73,
+        203,
+        419
+      ],
+      "overshoot": 0.032
+    },
+    {
+      "id": "part-A-6",
+      "name": "Crimson right",
+      "dx": 75,
+      "dy": 26,
+      "angle": 9,
+      "start": 135,
+      "end": 565,
+      "scale": 0.96,
+      "cx": 326.63,
+      "cy": 293.68,
+      "clip": "partclip-A-6",
+      "file": "part-A-6.png",
+      "box": [
+        275,
+        223,
+        391,
+        390
+      ],
+      "overshoot": 0.025
+    },
+    {
+      "id": "part-A-5",
+      "name": "Crimson left",
+      "dx": -75,
+      "dy": 26,
+      "angle": -8,
+      "start": 165,
+      "end": 590,
+      "scale": 0.96,
+      "cx": 117.64,
+      "cy": 293.94,
+      "clip": "partclip-A-5",
+      "file": "part-A-5.png",
+      "box": [
+        61,
+        209,
+        165,
+        384
+      ],
+      "overshoot": 0.025
+    },
+    {
+      "id": "part-A-4",
+      "name": "Blade",
+      "dx": 0,
+      "dy": 87,
+      "angle": 0,
+      "start": 285,
+      "end": 710,
+      "scale": 1,
+      "cx": 220.81,
+      "cy": 311.98,
+      "clip": "partclip-A-4",
+      "file": "part-A-4.png",
+      "box": [
+        157,
+        200,
+        282,
+        410
+      ],
+      "overshoot": 0.065
+    },
+    {
+      "id": "part-A-3",
+      "name": "Crossguard",
+      "dx": 0,
+      "dy": -66,
+      "angle": 0,
+      "start": 455,
+      "end": 845,
+      "scale": 1,
+      "cx": 218.87,
+      "cy": 188.81,
+      "clip": "partclip-A-3",
+      "file": "part-A-3.png",
+      "box": [
+        84,
+        132,
+        363,
+        282
+      ],
+      "overshoot": 0.045
+    },
+    {
+      "id": "part-A-2",
+      "name": "Grip and pommel",
+      "dx": 0,
+      "dy": -88,
+      "angle": -6,
+      "start": 375,
+      "end": 790,
+      "scale": 1,
+      "cx": 218.81,
+      "cy": 66.68,
+      "clip": "partclip-A-2",
+      "file": "part-A-2.png",
+      "box": [
+        191,
+        6,
+        247,
+        154
+      ],
+      "overshoot": 0.035
+    },
+    {
+      "id": "part-A-1",
+      "name": "Ruby",
+      "dx": 0,
+      "dy": -66,
+      "angle": 0,
+      "start": 690,
+      "end": 1020,
+      "scale": 0.73,
+      "cx": 219.35,
+      "cy": 178.33,
+      "clip": "partclip-A-1",
+      "file": "part-A-1.png",
+      "box": [
+        193,
+        143,
+        246,
+        215
+      ],
+      "overshoot": 0.035
+    },
+    {
+      "id": "part-A-0",
+      "name": "Keystone",
+      "dx": 0,
+      "dy": 62,
+      "angle": 0,
+      "start": 705,
+      "end": 1020,
+      "scale": 0.82,
+      "cx": 222.0,
+      "cy": 401.11,
+      "clip": "partclip-A-0",
+      "file": "part-A-0.png",
+      "box": [
+        194,
+        352,
+        251,
+        450
+      ],
+      "overshoot": 0.035
+    }
+  ],
+  "name": "Worldbreaker",
+  "lock": 1020,
+  "shine_start": 1120,
+  "shine_end": 1660,
+  "hold_start": 1700,
+  "fade_start": 3500,
+  "duration": 4000,
+  "source_hashes": {
+    "legend-III-A.svg": "06379dacc3e9df29808673fc1d4432086015d231682a350be5aff4ccdd3c2465",
+    "legend-A-layered.svg": "ffa7ea77e5f9e6f4f180adb1204d142d062c9a7dbeda1b01d68c1140b9036c8e"
+  }
+}
