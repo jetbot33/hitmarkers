@@ -1,10 +1,10 @@
-"""Worldbreaker V10: preserve V9 outer-frame timing, accelerate sword into contact."""
+"""Worldbreaker V11: preserve initial sword velocity, increase acceleration, circular pressure fronts."""
 from math import sin, pi
 
-LOCK = 1000
+LOCK = 960
 RECOIL = 295
-SHINE_START = 1380
-SHINE_END = 1890
+SHINE_START = 1340
+SHINE_END = 1850
 HOLD_START = SHINE_END
 FADE_START = 3500
 DURATION = 4000
@@ -33,7 +33,8 @@ def envelope(d,attack,decay):
 
 def approach(t,start):
     q=clamp((t-start)/(LOCK-start))
-    return 1-(.42*q+.58*q*q)
+    linear=.42*(LOCK-start)/(1000-start)
+    return 1-(linear*q+(1-linear)*q*q)
 
 def part_pose(part,t):
     """Return None before arrival, otherwise dx,dy,angle,scale,opacity,cx,cy."""
@@ -83,7 +84,7 @@ def ring_pose(d):
     """Two independently expanding pressure fronts, in master-art coordinates."""
     q=clamp(d/400); u=clamp((d-26)/360)
     v=1-(1-q)**2.6; w=1-(1-u)**2.3
-    return ((16+270*v,12+190*v,.86*smooth(d/10)*(1-q)**1.5,5*(1-.65*q)),
-            (23+285*w,16+200*w,.37*smooth((d-26)/14)*(1-u)**1.5,1.7))
+    return ((16+270*v,16+270*v,.86*smooth(d/10)*(1-q)**1.5,5*(1-.65*q)),
+            (23+285*w,23+285*w,.37*smooth((d-26)/14)*(1-u)**1.5,1.7))
 
 def next_boundary(t):return FADE_START if HOLD_START<=t<FADE_START else None

@@ -48,12 +48,19 @@ class LegendTests(unittest.TestCase):
             speed=[a-b for a,b in zip(positions,positions[1:])]
             self.assertTrue(all(b+1e-10>=a for a,b in zip(speed,speed[1:])))
             self.assertAlmostEqual(positions[-1],0)
+            # Same launch speed, larger acceleration than V10, earlier common contact.
+            h=.001
+            initial=.42/(1000-start)
+            self.assertAlmostEqual((1-motion.approach(start+h,start))/h,initial,places=7)
+            linear=.42*(motion.LOCK-start)/(1000-start)
+            self.assertGreater(2*(1-linear)/(motion.LOCK-start)**2,2*.58/(1000-start)**2)
         rings=[motion.ring_pose(d) for d in range(401)]
         for j in (0,1):
             for axis in (0,1):
                 self.assertTrue(all(b[j][axis]+1e-10>=a[j][axis] for a,b in zip(rings,rings[1:])))
-        self.assertEqual(rings[-1][0][:2],(286,202))
-        self.assertEqual(rings[-1][1][:2],(308,216))
+        self.assertTrue(all(r[0]==r[1] for pair in rings for r in pair))
+        self.assertEqual(rings[-1][0][:2],(286,286))
+        self.assertEqual(rings[-1][1][:2],(308,308))
         self.assertEqual(motion.impact(motion.LOCK+motion.RECOIL),(1,1,0))
     def test_native_frames(self):
         def frame(t,dpr):
@@ -65,7 +72,7 @@ class LegendTests(unittest.TestCase):
             finally:p.end()
             return img
         for dpr in (1,2):
-            for t in (0,32,90,180,420,700,999,1000,1001,1055,1200,1280,1295,1380,1400,1800,1890,2200,3499,3999):
+            for t in (0,32,90,180,420,700,959,960,961,1015,1160,1240,1255,1340,1360,1800,1850,2200,3499,3999):
                 image=frame(t,dpr)
                 if t>=motion.LOCK:self.assertGreater(image.pixelColor(90*dpr,90*dpr).alpha(),0)
             self.assertEqual(frame(motion.HOLD_START,dpr),frame(3499,dpr))
