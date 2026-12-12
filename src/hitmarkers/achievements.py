@@ -49,9 +49,9 @@ EXIT_DURATIONS = {"promoted": 400, "recovered": 400, "prestige": 450,
 AWARD_TEXT = {
     "promoted": ("RECRUIT", "CARD LEARNED"),
     "recovered": ("RECOVERED", "CARD RELEARNED"),
-    "prestige": ("SPECIALIST", "CARD MASTERED"),
-    "master": ("MASTER", "ADVANCED MASTERY"),
-    "immortal": ("IMMORTAL", "SUPREME MASTERY"),
+    "prestige": ("OPERATOR", "CARD PROFICIENCY"),
+    "master": ("SPECIALIST", "KNOWLEDGE HONED"),
+    "immortal": ("ELITE", "CARD MASTERED"),
 }
 MAX_PENDING = 4
 _active = None
@@ -177,6 +177,8 @@ class AchievementEffect(QWidget):
         self.duration = DURATIONS[kind]
         self.finished = finished
         self.hud_scale = 1.0
+        self.recovered_art = None
+        self.specialist_art = None
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAutoFillBackground(False)
@@ -198,6 +200,18 @@ class AchievementEffect(QWidget):
         self.hud_scale = scale
 
     def start(self):
+        if self.kind == "recovered":
+            try:
+                from .recovered_art import get_art
+                self.recovered_art = get_art()
+            except Exception as exc:
+                print("Hitmarkers RECOVERED art unavailable:", type(exc).__name__)
+        if self.kind == "master":
+            try:
+                from .specialist_native import get_art
+                self.specialist_art = get_art()
+            except Exception as exc:
+                print("Hitmarkers SPECIALIST art unavailable:", type(exc).__name__)
         self.position()
         self.clock.start()
         self.show()
@@ -235,6 +249,15 @@ class AchievementEffect(QWidget):
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
             p.scale(self.hud_scale, self.hud_scale)
+            if self.recovered_art is not None:
+                from .recovered_art import paint_hud
+                p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+                paint_hud(p, self.recovered_art, t)
+                return
+            if self.specialist_art is not None:
+                from .specialist_native import paint_hud
+                paint_hud(p, self.specialist_art, t)
+                return
             p.translate(PANEL_X + offset, PANEL_Y)
             self.paint_panel(p, t, alpha)
         finally:
