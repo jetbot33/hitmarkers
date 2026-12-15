@@ -1,0 +1,75 @@
+name: SPECIALIST V13 native smoke
+on:
+  push:
+    branches: [specialist-v13-native]
+    paths: ['.github/workflows/specialist-native-smoke.yml', 'src/hitmarkers/specialist_native.py', 'src/hitmarkers/specialist_runtime/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update -qq && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libfreetype6 libxcb-cursor0
+      - run: python -m pip install PyQt6==6.12.1
+      - name: Decode exact installed assets and render complete V13 timeline
+        run: |
+          python - <<'PY'
+          import sys, types, importlib.util, hashlib, time, statistics
+          from PyQt6 import QtCore, QtGui, QtWidgets
+          from pathlib import Path
+          app = QtWidgets.QApplication([])
+          aqt = types.ModuleType('aqt')
+          qt = types.ModuleType('aqt.qt')
+          for module in (QtCore, QtGui, QtWidgets):
+              for name in dir(module):
+                  if name.startswith('Q'):
+                      setattr(qt, name, getattr(module, name))
+          qt.Qt = QtCore.Qt
+          sys.modules.update({'aqt': aqt, 'aqt.qt': qt})
+          root = Path('src/hitmarkers')
+          assert hashlib.sha256((root/'specialist_native.py').read_bytes()).hexdigest() == 'e990792ac9069322e3b6fca1e6b9dbe9da184dca8e4c627005d862a8595b6b79'
+          assert hashlib.sha256((root/'achievements.py').read_bytes()).hexdigest() == '8c7564459cefed64d8d43b7a801d745b2657fd9a14261ebc899a732ecedaa6af'
+          spec = importlib.util.spec_from_file_location('specialist_native', root/'specialist_native.py')
+          native = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(native)
+          start = time.perf_counter()
+          art = native.get_art()
+          print('preload_ms', round((time.perf_counter()-start)*1000,2))
+          assert len(art.images) == 16 and native.get_art() is art
+          for scale in (0.65, 1, 2):
+              image = QtGui.QImage(round(400*scale),round(196*scale),QtGui.QImage.Format.Format_ARGB32_Premultiplied)
+              def render(t):
+                  image.fill(0)
+                  p = QtGui.QPainter(image)
+                  try:
+                      p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+                      p.scale(scale,scale)
+                      native.paint_hud(p,art,t)
+                  finally:
+                      p.end()
+              times = []
+              blank = None
+              frames = set()
+              for t in range(0,4801,8):
+                  start = time.perf_counter()
+                  render(t)
+                  times.append((time.perf_counter()-start)*1000)
+                  if t in (0,4800,160,400,800,1200,1600,2400,4000):
+                      digest = hashlib.sha256(image.constBits().asstring(image.sizeInBytes())).hexdigest()
+                      if t == 0: blank = digest
+                      elif t == 4800: assert digest == blank, 'exit not transparent'
+                      else:
+                          assert digest != blank, ('empty visible frame',t)
+                          frames.add(digest)
+              assert len(frames) >= 4, 'insufficient motion variation'
+              print('scale',scale,'frames',len(times),'unique sampled visible frames',len(frames),'median_draw_ms',round(statistics.median(times),3),'p95_draw_ms',round(sorted(times)[int(len(times)*.95)],3))
+          print('PASS: actual QPainter renderer, 16 decoded layers, three scales, full timeline, transparent endpoints')
+          PY
